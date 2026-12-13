@@ -52,15 +52,17 @@ The result is ready to use straight away: a live ledger with exact balances, per
 
 Munshi is an agent loop: plan, call tools in order, verify, self-check, then hand off for confirmation.
 
-- **Language understanding.** On the server, `POST /api/agent/run` asks a hosted LLM to extract structured entries. Providers are tried in order: **Groq** (`llama-3.3-70b-versatile`), then **Gemini** (`gemini-2.0-flash`), then Munshi's own deterministic Hinglish parser. The prompt is in `src/core/llm.ts`; it asks for JSON only, `null` for anything unclear, and never an invented number. Keys are read only from server environment variables (`GROQ_API_KEY`, `GEMINI_API_KEY`) and never reach the browser.
+- **Language understanding.** On the server, `POST /api/agent/run` asks a hosted LLM to extract structured entries. Providers are tried in order: **Groq** (`llama-3.3-70b-versatile`), then **Gemini** (`gemini-2.5-flash`), then Munshi's own deterministic Hinglish parser. The prompt is in `src/core/llm.ts`; it asks for JSON only, `null` for anything unclear, and never an invented number. Keys are read only from server environment variables (`GROQ_API_KEY`, `GEMINI_API_KEY`) and never reach the browser.
 - **Verification of model output.** Every amount and name from a model must be found in the exact input text by the deterministic verifier, or the model output is rejected and the trace says so. A model is also not allowed to pick udhaar or jama when the sentence has no direction word.
-- **Static demo.** The GitHub Pages demo has no server, so it runs the same agent engine on the device with the deterministic parser. The trace shows the hosted providers as "skipped" (or "failed" when the outage switch is on), so judges can see exactly which path ran. Point Settings, "Munshi server URL" at a running server to use the LLM path.
+- **Static demo vs hosted server.** The public GitHub Pages link has no backend and no API keys, so it runs the on-device deterministic engine only and no model is called there. Live Groq and Gemini calls happen only when the Node server runs (npm run dev:server, or npm run build then npm start) with GROQ_API_KEY and GEMINI_API_KEY set in its environment. Keys stay on the server and never reach the browser. The AI tab in the app shows the exact system prompt, output schema, tool list, provider chain and safety gate. On the static demo, the trace shows the hosted providers as "skipped" (or "failed" when the outage switch is on), so judges can see exactly which path ran. Point Settings, "Munshi server URL" at a running server to use the LLM path.
 - **Memory between sessions.** Shop name, language, ledger, customer nicknames and the last 50 runs are stored in the browser (localStorage), with JSON export, import and reset.
 - **Multilingual.** Input in English, Hinglish or Hindi (Devanagari, including Devanagari digits), voice input with the browser Web Speech API in `hi-IN` or `en-IN` (typing always works), and UI and reminders in English, Hinglish or Hindi.
 
-### Evaluation: 40 labelled sentences
+### Evaluation: 50 labelled sentences (40 core + 10 adversarial)
 
-`src/core/eval/dataset.ts` has 40 sentences, each with the exact expected result: the entries (customer, direction, amount, expected warnings) or the exact clarifying question type. Run it with `npm run eval` or from the **Eval** tab in the app. Results are written to `results/eval.json` and `frontend/public/eval-results.json`.
+`src/core/eval/dataset.ts` has 50 sentences, each with the exact expected result: the entries (customer, direction, amount, expected warnings) or the exact clarifying question type. 40 are the core set written while building the parser. 10 are an adversarial set added after an independent audit and written to break it: two customers in one clause, mixed udhaar and jama, compound amounts, zero and negative amounts, prompt-injection text, a self-correction, an ambiguous Devanagari note and a note that offers both directions. Run it with `npm run eval` or from the **Eval** tab in the app. Results are written to `results/eval.json` and `frontend/public/eval-results.json`.
+
+How the adversarial set went: before the fixes it scored 5/10, and 4 of the misses would have shown a wrong confirm card. The failures exposed real bugs, which are now fixed: a second customer in the same clause was dropped silently, "-500" was read as 500, "jama kiye ya udhaar liya" picked one direction, a self-correction ("50 ka saman liya, nahi nahi 60 ka") became two entries, and prompt-injection words were read as a customer name. Because the fixes were made against this set, treat its 10/10 as a regression suite, not as an independent test. Behaviour found by later audits is covered by unit tests in `tests/adversarial.test.ts`: negated notes ("saman nahi liya") and questions ("Ramesh ne 200 liya?") now ask instead of proposing a save, and relation words ("Ramesh ke bete ne") are no longer read as customers.
 
 Latest measured result (deterministic engine, the path the live demo uses):
 
@@ -78,9 +80,24 @@ Latest measured result (deterministic engine, the path the live demo uses):
 | Reminders | 2/2 |
 | English | 2/2 |
 | Edge cases (Rs. 1,200, rate x quantity, new customer, unrelated text) | 4/4 |
-| **Total** | **40/40, 0 unsafe saves** |
+| **Core total** | **40/40** |
+| Adversarial | 10/10 |
+| **All 50** | **50/50, 0 unsafe saves** |
 
-Honest note: the sentences were written while building the parser, so 40/40 shows the agent handles these patterns and never saves when it should ask. It is not a claim about every way people write. CI fails if any case would save a wrong entry silently (an "unsafe save").
+CI fails if any case would save a wrong entry silently (an "unsafe save").
+
+### Known parser limits (honest list)
+
+These are measured behaviours, not bugs hidden by the eval. None of them saves anything without the owner pressing Confirm, and every confirm card shows the source words and the new balance.
+
+- **Misspelled names.** "Rameshh ne 100 ka saman liya" is read as a new customer "Rameshh" (the card shows a "new customer" warning), not as Ramesh. Add the spelling as a nickname in the Ledger tab.
+- **Settling a balance.** "Ramesh ka hisaab clear kar do" is answered as a balance question. Munshi does not settle for you; record the payment as "Ramesh ne 1250 jama kiye".
+- **Past-day phrasing.** "Ramesh ne kal 100 jama kiye" saves with today's date. Backdating is not supported.
+- **Returns of goods.** "100 ka saman wapas kiya" is read as a payment of 100. Check the card.
+- **Partial payments in one sentence.** "100 ka saman liya usme se 40 de diye" has two competing numbers, so Munshi asks which is the amount instead of splitting it.
+- **Family words.** "Ramesh ke bete ne 300 ka saman liya" is posted to Ramesh's account, since that is how a kirana owner usually keeps it.
+- **Negation and questions** are never saved. They get a question back.
+- The Hinglish and Hindi vocabulary is a fixed list, so uncommon item words or spellings can be missed. A hosted model (server mode) can help there, but its answer is still verified by code.
 
 ## Run it locally (3 commands)
 
@@ -109,7 +126,7 @@ src/core/         shared TypeScript agent engine (used by server and frontend)
   llm.ts          shared LLM prompt and strict output validation
   reminder.ts     reminder drafts in English, Hinglish and Hindi
   export.ts       CSV and JSON statements
-  eval/           40-case dataset and scorer
+  eval/           50-case dataset (40 core, 10 adversarial) and scorer
 server/           Express API with Groq and Gemini providers
 frontend/         React + Vite app (GitHub Pages)
 tests/            Vitest unit and API tests

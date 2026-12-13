@@ -34,7 +34,7 @@ Every evening, a neighborhood kirana shop owner spends about 25 minutes turning 
 
 **2:05 to 2:25, finished result.** Tap "Balance + reminder" (Ramesh ko reminder bhejo). Switch the reminder between English, Hinglish and Hindi, tap Copy. Open the Ledger tab: balances, Ramesh's history, Export CSV.
 
-**2:25 to 2:40, eval and memory.** Open the Eval tab, tap "Run eval now": 40/40, 0 unsafe saves, by category. Refresh the page to show the ledger is remembered.
+**2:25 to 2:40, eval and memory.** Open the Eval tab, tap "Run eval now": 50/50 (40 core, 10 adversarial), 0 unsafe saves, by category. Refresh the page to show the ledger is remembered.
 
 **2:40 to 2:45, close.** "Munshi: your udhaar notebook, checked by an agent. Nothing is saved without your Confirm, and nothing is ever sent for you."
 
