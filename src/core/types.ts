@@ -58,6 +58,8 @@ export interface ExtractedEntry {
   item?: string;
   quantity?: number;
   unit?: string;
+  /** Other customers named in the same clause. A clause with two names and one amount is never guessed. */
+  otherCustomers?: string[];
 }
 
 export interface Extraction {
@@ -114,7 +116,7 @@ export interface Proposal {
   requiresOverride: boolean;
 }
 
-export type ClarifyReason = "ambiguous_direction" | "missing_amount" | "unknown_customer" | "ambiguous_amount" | "unparseable";
+export type ClarifyReason = "ambiguous_direction" | "missing_amount" | "unknown_customer" | "ambiguous_amount" | "unparseable" | "multiple_customers" | "invalid_amount" | "self_correction" | "negation" | "question";
 
 export interface ClarifyOption {
   label: string;

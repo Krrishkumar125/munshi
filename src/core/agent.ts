@@ -1,11 +1,11 @@
 import type { AgentRun, ClarifyOption, Direction, EntryOverride, ExtractedEntry, Extraction, Intent, Ledger, Outcome, PlanStep, Proposal, ProposalWarning, ProviderAttempt, StepStatus, TraceStep } from "./types.js";
-import { parseUtterance, type ParseContext } from "./parser.js";
+import { NEGATION, QUESTION_STARTS, parseUtterance, type ParseContext } from "./parser.js";
 import { verifyEntry, type EntryVerification } from "./verify.js";
 import { applyProposals, balanceOf, balances, findCustomer, makeId, recentDuplicates, signed } from "./ledger.js";
 import { formatINR, toPaise } from "./money.js";
 import { draftReminder } from "./reminder.js";
 import { toCSV, toStatementJSON } from "./export.js";
-import { norm } from "./numbers.js";
+import { norm, tokenize } from "./numbers.js";
 
 export interface Provider {
   name: string;
@@ -198,6 +198,27 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
   }
 
   // Record intent from here on.
+  const NEGATIVE = /(^|[\s(])[-\u2212](?:rs\.?|\u20B9)?\d/i;
+  const CORRECTION = /\b(nahi\s+nahi|nahin\s+nahin|no\s+no|matlab|sorry|oops|galat|i\s+mean|actually)\b/i;
+  const words = tokenize(input.replace(/\u2019/g, "'")).filter((x) => x.kind === "word");
+  const negated = words.some((x) => NEGATION.has(x.norm));
+  const asked = /[?\uFF1F]\s*$/.test(input.trim()) || (words.length > 0 && QUESTION_STARTS.has(words[0].norm));
+  const early = NEGATIVE.test(input)
+    ? { reason: "invalid_amount" as const, why: "a negative amount was found", question: "Amounts cannot be negative. To reduce what someone owes, record a payment (jama) with the positive amount, for example: \"Ramesh ne 500 jama kiye\"." }
+    : CORRECTION.test(input)
+      ? { reason: "self_correction" as const, why: "the note corrects itself", question: "This note seems to correct itself, so I will not guess which number is final. Please type the final version once, for example: \"Ramesh ne 60 ka saman liya\"." }
+      : negated
+        ? { reason: "negation" as const, why: "the note says something did not happen", question: "This note says something did not happen (a word like nahi or not). I will not record it. If it did happen, type it without the negative, for example: \"Ramesh ne 200 ka saman liya\"." }
+        : asked
+          ? { reason: "question" as const, why: "the note is a question, not an entry", question: "That looks like a question, so I did not record anything. To record it, state it as a fact, for example: \"Ramesh ne 200 ka saman liya\". To check a balance, ask: \"Ramesh ka kitna baaki hai?\"" }
+          : null;
+  if (early) {
+    t0 = t();
+    push(TOOLS.check, "warn", "Not safe to save: " + early.why, ["no entry was built from this note"], t0);
+    t0 = t();
+    push(TOOLS.propose, "warn", "Asked a clarifying question instead of guessing", [early.question], t0);
+    return finish({ kind: "clarify", reason: early.reason, clauseIndex: 0, question: early.question, options: [], acceptsAmount: false, acceptsCustomer: false }, provider);
+  }
   // Step 2: verify every model-extracted amount and name against exact spans of the input.
   t0 = t();
   let checks: EntryVerification[] = extraction.entries.map((e) => verifyEntry(input, e, ctx));
@@ -229,6 +250,14 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
       });
     }
   }
+  // Two customers in one clause with one amount: the rule-based reading always decides, never a model.
+  if (provider !== "deterministic" && det.entries.some((e) => e.otherCustomers?.length)) {
+    vDetails.push("several customers named in one clause: switched to the deterministic parser to ask");
+    attempts.push({ provider, status: "rejected", note: "several customers in one clause" });
+    extraction = det;
+    provider = "deterministic";
+    checks = extraction.entries.map((e) => verifyEntry(input, e, ctx));
+  }
   extraction.entries.forEach((e, i) => {
     if (checks[i].amountSpan) e.amountSpan = checks[i].amountSpan;
     if (checks[i].customerSpan) e.customerSpan = checks[i].customerSpan;
@@ -240,7 +269,10 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
     const e = extraction.entries[Number(k)];
     if (!e) continue;
     if (o.direction) e.direction = o.direction;
-    if (o.customer) e.customer = o.customer;
+    if (o.customer) {
+      e.customer = o.customer;
+      e.otherCustomers = undefined;
+    }
     if (o.amount !== undefined && Number.isFinite(o.amount) && o.amount > 0) {
       e.amount = o.amount;
       overridden.add(Number(k));
@@ -266,12 +298,15 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
   // Step 4: self-check. Refuse to guess, then verify arithmetic and duplicates.
   t0 = t();
   const checkDetails: string[] = [];
-  const needs = extraction.entries.findIndex((e) => !e.customer || e.amount === null || !e.direction);
+  const needs = extraction.entries.findIndex((e) => !e.customer || e.amount === null || !e.direction || !!e.otherCustomers?.length);
   if (!extraction.entries.length || needs >= 0) {
     const e = extraction.entries[needs >= 0 ? needs : 0];
     let outcome: Outcome;
     if (!e) {
       outcome = { kind: "clarify", reason: "unparseable", clauseIndex: 0, question: "I could not find an entry in that. Try: \"Ramesh ne 200 ka saman liya\".", options: [], acceptsAmount: false, acceptsCustomer: false };
+    } else if (e.otherCustomers?.length) {
+      const names = [e.customer ?? "", ...e.otherCustomers].filter(Boolean);
+      outcome = { kind: "clarify", reason: "multiple_customers", clauseIndex: e.clauseIndex, question: names.join(" and ") + " are named in one note with a single amount. Who is it for? To record both, send two separate notes.", options: names.map((n) => ({ label: n, override: { customer: n } })), acceptsAmount: false, acceptsCustomer: false };
     } else if (!e.customer) {
       outcome = { kind: "clarify", reason: "unknown_customer", clauseIndex: e.clauseIndex, question: "Which customer is \"" + e.clauseText + "\" for?", options: ledger.customers.slice(0, 6).map((c) => ({ label: c.name, override: { customer: c.name } })), acceptsAmount: false, acceptsCustomer: true };
     } else if (e.amount === null && e.amountCandidates.length > 1) {

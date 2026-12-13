@@ -23,6 +23,8 @@ export interface EvalReport {
   accuracy: number;
   unsafeSaves: number;
   byCategory: Record<string, { total: number; passed: number }>;
+  /** The 40 core sentences and the 10 adversarial ones, scored separately. */
+  sections: { core: { total: number; passed: number }; adversarial: { total: number; passed: number } };
   failures: CaseResult[];
   results: CaseResult[];
 }
@@ -120,6 +122,9 @@ export async function runEval(providers: Provider[] = [], cases: EvalCase[] = EV
     if (r.pass) b.passed++;
   }
   const passed = results.filter((r) => r.pass).length;
+  const adv = results.filter((r) => r.category === "adversarial");
+  const core = results.filter((r) => r.category !== "adversarial");
+  const sections = { core: { total: core.length, passed: core.filter((r) => r.pass).length }, adversarial: { total: adv.length, passed: adv.filter((r) => r.pass).length } };
   return {
     generatedAt: new Date().toISOString(),
     provider: providers.length ? providers.map((p) => p.name).join(" > ") + " > deterministic" : "deterministic",
@@ -128,6 +133,7 @@ export async function runEval(providers: Provider[] = [], cases: EvalCase[] = EV
     accuracy: Math.round((passed / results.length) * 1000) / 10,
     unsafeSaves: results.filter((r) => r.unsafe).length,
     byCategory,
+    sections,
     failures: results.filter((r) => !r.pass),
     results,
   };
