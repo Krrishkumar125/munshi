@@ -4,6 +4,8 @@
 
 Live demo: https://krrishkumar125.github.io/munshi/ (no login, works on a phone, works offline)
 
+Demo video (2:35): https://github.com/Krrishkumar125/munshi/releases/download/v1.0.0/munshi-demo.mp4
+
 Track: Edvinci AI Hackathon 2026, PS-04 Open Innovation: "Build an AI agent that finishes a real task for a real person".
 
 ## Who it is for
@@ -143,7 +145,7 @@ All demo customers and the shop are fictional. The ledger stays in the owner's b
 
 ## AI coding assistants
 
-[KRRISH: Add your own note here describing how you used AI coding assistants during the hackathon.]
+AI coding assistants were used during development for boilerplate scaffolding, TypeScript refactoring, unit and adversarial test generation, and code review. Product design, safety constraints, deterministic verification rules, evaluation criteria, and final testing were directed and verified by the author.
 
 ## License
 
