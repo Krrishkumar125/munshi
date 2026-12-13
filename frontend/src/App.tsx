@@ -5,12 +5,13 @@ import {
   type AgentRun, type EntryOverride, type EvalReport, type Lang, type Ledger, type Proposal, type ReminderDraft,
 } from "../../src/core/index.js";
 import { runClientAgent, checkHealth } from "./agentClient";
+import { AiTab } from "./AiTab";
 import { ClarifyCard, ConfirmCard, CopyButton, Modal, PlanAndTrace, ReminderList } from "./components";
 import { STRINGS } from "./i18n";
 import { listen, speechSupported } from "./speech";
 import { download, forgetEverything, loadLedger, loadSettings, saveLedger, saveSettings, type Settings } from "./storage";
 
-type Tab = "agent" | "ledger" | "eval" | "settings";
+type Tab = "agent" | "ledger" | "eval" | "ai" | "settings";
 type ModalState = { title: string; body: string; confirmLabel: string; danger?: boolean; action: () => void } | null;
 
 const STEP_MS = 260;
@@ -150,7 +151,7 @@ export default function App() {
       </header>
 
       <nav className="tabs" role="tablist">
-        {(["agent", "ledger", "eval", "settings"] as Tab[]).map((k) => (
+        {(["agent", "ledger", "eval", "ai", "settings"] as Tab[]).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "tab active" : "tab"} onClick={() => setTab(k)}>{t[k]}</button>
         ))}
       </nav>
@@ -328,10 +329,12 @@ export default function App() {
         </main>
       )}
 
+      {tab === "ai" && <AiTab lastRun={run} serverUrl={settings.backendUrl.trim()} simulateOutage={settings.simulateOutage} />}
+
       {tab === "eval" && (
         <main>
           <section className="card">
-            <h3>40-sentence evaluation</h3>
+            <h3>50-sentence evaluation (40 core + 10 adversarial)</h3>
             <p className="muted">Each sentence has a hand-written expected result: the exact entries, or the clarifying question Munshi must ask. A run fails if anything differs. "Unsafe saves" counts cases where Munshi would have shown a wrong entry instead of asking.</p>
             <div className="row wrap">
               <button className="primary" onClick={async () => { setEvalReport(await runEval()); setEvalSource("Just ran in this browser (on-device engine)"); }}>Run eval now</button>
@@ -343,6 +346,7 @@ export default function App() {
             <>
               <section className="card stats">
                 <div><span className="bignum">{evalReport.passed}/{evalReport.total}</span><span>passed ({evalReport.accuracy}%)</span></div>
+                {evalReport.sections && <div><span className="bignum small">{evalReport.sections.core.passed}/{evalReport.sections.core.total} core, {evalReport.sections.adversarial.passed}/{evalReport.sections.adversarial.total} adversarial</span><span>sections</span></div>}
                 <div><span className="bignum">{evalReport.unsafeSaves}</span><span>unsafe saves</span></div>
                 <div><span className="bignum small">{evalReport.provider}</span><span>parser</span></div>
               </section>

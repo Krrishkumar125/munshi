@@ -39,7 +39,7 @@ export function groqProvider(apiKey: string | undefined, fetchImpl: FetchLike, m
   };
 }
 
-export function geminiProvider(apiKey: string | undefined, fetchImpl: FetchLike, model = "gemini-2.0-flash"): Provider {
+export function geminiProvider(apiKey: string | undefined, fetchImpl: FetchLike, model = "gemini-2.5-flash"): Provider {
   return {
     name: "gemini",
     async extract(input: string, ctx: ParseContext): Promise<Extraction> {

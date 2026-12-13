@@ -148,3 +148,6 @@ td.note { color: var(--muted); }
 .modal { background: #fff; border-radius: var(--radius); padding: 18px; max-width: 420px; width: 100%; }
 .modal h3 { margin-top: 0; }
 .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+pre.code { background: #f4f1ea; border-radius: 10px; padding: 10px; white-space: pre-wrap; word-break: break-word; font-size: 0.85rem; margin: 6px 0; }
+ol.plain, ul.plain { padding-left: 1.2rem; margin: 6px 0; }
+ol.plain li, ul.plain li { margin: 6px 0; }
