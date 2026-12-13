@@ -1,0 +1,421 @@
+{
+  "generatedAt": "2026-12-13T10:45:24.620Z",
+  "provider": "deterministic",
+  "total": 40,
+  "passed": 40,
+  "accuracy": 100,
+  "unsafeSaves": 0,
+  "byCategory": {
+    "clean_udhaar": {
+      "total": 4,
+      "passed": 4
+    },
+    "clean_payment": {
+      "total": 4,
+      "passed": 4
+    },
+    "number_words": {
+      "total": 5,
+      "passed": 5
+    },
+    "hindi_devanagari": {
+      "total": 4,
+      "passed": 4
+    },
+    "multi_entry": {
+      "total": 3,
+      "passed": 3
+    },
+    "ambiguous_direction": {
+      "total": 3,
+      "passed": 3
+    },
+    "missing_amount": {
+      "total": 3,
+      "passed": 3
+    },
+    "duplicate": {
+      "total": 2,
+      "passed": 2
+    },
+    "balance_query": {
+      "total": 4,
+      "passed": 4
+    },
+    "reminder": {
+      "total": 2,
+      "passed": 2
+    },
+    "english": {
+      "total": 2,
+      "passed": 2
+    },
+    "edge_case": {
+      "total": 4,
+      "passed": 4
+    }
+  },
+  "failures": [],
+  "results": [
+    {
+      "id": "u01",
+      "category": "clean_udhaar",
+      "input": "Ramesh ne 2 kilo chawal liya 120 rupaye",
+      "pass": true,
+      "expected": "confirm Ramesh/udhaar/120",
+      "got": "confirm Ramesh/udhaar/120",
+      "unsafe": false
+    },
+    {
+      "id": "u02",
+      "category": "clean_udhaar",
+      "input": "Sunita ne 250 ka saman udhaar liya",
+      "pass": true,
+      "expected": "confirm Sunita/udhaar/250",
+      "got": "confirm Sunita/udhaar/250",
+      "unsafe": false
+    },
+    {
+      "id": "u03",
+      "category": "clean_udhaar",
+      "input": "Mohan ko 80 ka doodh udhaar diya",
+      "pass": true,
+      "expected": "confirm Mohan/udhaar/80",
+      "got": "confirm Mohan/udhaar/80",
+      "unsafe": false
+    },
+    {
+      "id": "u04",
+      "category": "clean_udhaar",
+      "input": "Geeta didi ne ek packet maggi li 14 rupaye",
+      "pass": true,
+      "expected": "confirm Geeta/udhaar/14",
+      "got": "confirm Geeta/udhaar/14",
+      "unsafe": false
+    },
+    {
+      "id": "p01",
+      "category": "clean_payment",
+      "input": "Vikram ne 500 jama kiye",
+      "pass": true,
+      "expected": "confirm Vikram/payment/500",
+      "got": "confirm Vikram/payment/500",
+      "unsafe": false
+    },
+    {
+      "id": "p02",
+      "category": "clean_payment",
+      "input": "Ramesh 300 de gaya",
+      "pass": true,
+      "expected": "confirm Ramesh/payment/300",
+      "got": "confirm Ramesh/payment/300",
+      "unsafe": false
+    },
+    {
+      "id": "p03",
+      "category": "clean_payment",
+      "input": "Sunita se 200 mile",
+      "pass": true,
+      "expected": "confirm Sunita/payment/200",
+      "got": "confirm Sunita/payment/200",
+      "unsafe": false
+    },
+    {
+      "id": "p04",
+      "category": "clean_payment",
+      "input": "Priya ne pura hisaab chukaya 450 rupaye",
+      "pass": true,
+      "expected": "confirm Priya/payment/450 [advance]",
+      "got": "confirm Priya/payment/450 [advance]",
+      "unsafe": false
+    },
+    {
+      "id": "n01",
+      "category": "number_words",
+      "input": "Ramesh ne dedh sau ka saman liya",
+      "pass": true,
+      "expected": "confirm Ramesh/udhaar/150",
+      "got": "confirm Ramesh/udhaar/150",
+      "unsafe": false
+    },
+    {
+      "id": "n02",
+      "category": "number_words",
+      "input": "Mohan ne dhai sau jama kiye",
+      "pass": true,
+      "expected": "confirm Mohan/payment/250",
+      "got": "confirm Mohan/payment/250",
+      "unsafe": false
+    },
+    {
+      "id": "n03",
+      "category": "number_words",
+      "input": "Vikram ne ek hazaar rupaye diye",
+      "pass": true,
+      "expected": "confirm Vikram/payment/1000",
+      "got": "confirm Vikram/payment/1000",
+      "unsafe": false
+    },
+    {
+      "id": "n04",
+      "category": "number_words",
+      "input": "Geeta ne paanch sau pachas ka saman liya",
+      "pass": true,
+      "expected": "confirm Geeta/udhaar/550",
+      "got": "confirm Geeta/udhaar/550",
+      "unsafe": false
+    },
+    {
+      "id": "n05",
+      "category": "number_words",
+      "input": "Sunita ne sadhe teen sau jama kiye",
+      "pass": true,
+      "expected": "confirm Sunita/payment/350",
+      "got": "confirm Sunita/payment/350",
+      "unsafe": false
+    },
+    {
+      "id": "h01",
+      "category": "hindi_devanagari",
+      "input": "रमेश ने 200 रुपये का सामान लिया",
+      "pass": true,
+      "expected": "confirm Ramesh/udhaar/200",
+      "got": "confirm Ramesh/udhaar/200",
+      "unsafe": false
+    },
+    {
+      "id": "h02",
+      "category": "hindi_devanagari",
+      "input": "सुनीता ने ३०० रुपये जमा किए",
+      "pass": true,
+      "expected": "confirm Sunita/payment/300",
+      "got": "confirm Sunita/payment/300",
+      "unsafe": false
+    },
+    {
+      "id": "h03",
+      "category": "hindi_devanagari",
+      "input": "मोहन ने डेढ़ सौ का दूध उधार लिया",
+      "pass": true,
+      "expected": "confirm Mohan/udhaar/150",
+      "got": "confirm Mohan/udhaar/150",
+      "unsafe": false
+    },
+    {
+      "id": "h04",
+      "category": "hindi_devanagari",
+      "input": "विक्रम ने पाँच सौ दिए",
+      "pass": true,
+      "expected": "confirm Vikram/payment/500",
+      "got": "confirm Vikram/payment/500",
+      "unsafe": false
+    },
+    {
+      "id": "m01",
+      "category": "multi_entry",
+      "input": "Ramesh ne 2 kilo atta liya 90 rupaye aur Sunita ne 200 jama kiye",
+      "pass": true,
+      "expected": "confirm Ramesh/udhaar/90, Sunita/payment/200",
+      "got": "confirm Ramesh/udhaar/90, Sunita/payment/200",
+      "unsafe": false
+    },
+    {
+      "id": "m02",
+      "category": "multi_entry",
+      "input": "Mohan ne 1 kilo cheeni 45 rupaye, 1 packet chai patti 60 rupaye liya",
+      "pass": true,
+      "expected": "confirm Mohan/udhaar/45, Mohan/udhaar/60",
+      "got": "confirm Mohan/udhaar/45, Mohan/udhaar/60",
+      "unsafe": false
+    },
+    {
+      "id": "m03",
+      "category": "multi_entry",
+      "input": "Vikram ne 1000 jama kiye, phir 300 ka saman liya",
+      "pass": true,
+      "expected": "confirm Vikram/payment/1000, Vikram/udhaar/300",
+      "got": "confirm Vikram/payment/1000, Vikram/udhaar/300",
+      "unsafe": false
+    },
+    {
+      "id": "a01",
+      "category": "ambiguous_direction",
+      "input": "Ramesh ko 500",
+      "pass": true,
+      "expected": "clarify ambiguous_direction",
+      "got": "clarify ambiguous_direction",
+      "unsafe": false
+    },
+    {
+      "id": "a02",
+      "category": "ambiguous_direction",
+      "input": "Sunita 300",
+      "pass": true,
+      "expected": "clarify ambiguous_direction",
+      "got": "clarify ambiguous_direction",
+      "unsafe": false
+    },
+    {
+      "id": "a03",
+      "category": "ambiguous_direction",
+      "input": "Mohan ka 200",
+      "pass": true,
+      "expected": "clarify ambiguous_direction",
+      "got": "clarify ambiguous_direction",
+      "unsafe": false
+    },
+    {
+      "id": "x01",
+      "category": "missing_amount",
+      "input": "Sunita ne kuch saman liya",
+      "pass": true,
+      "expected": "clarify missing_amount",
+      "got": "clarify missing_amount",
+      "unsafe": false
+    },
+    {
+      "id": "x02",
+      "category": "missing_amount",
+      "input": "Vikram ne doodh udhaar liya",
+      "pass": true,
+      "expected": "clarify missing_amount",
+      "got": "clarify missing_amount",
+      "unsafe": false
+    },
+    {
+      "id": "x03",
+      "category": "missing_amount",
+      "input": "Ramesh ne 2 kilo chawal liya",
+      "pass": true,
+      "expected": "clarify missing_amount",
+      "got": "clarify missing_amount",
+      "unsafe": false
+    },
+    {
+      "id": "d01",
+      "category": "duplicate",
+      "input": "Mohan ne 200 ka saman liya",
+      "pass": true,
+      "expected": "confirm Mohan/udhaar/200 [duplicate]",
+      "got": "confirm Mohan/udhaar/200 [duplicate]",
+      "unsafe": false
+    },
+    {
+      "id": "d02",
+      "category": "duplicate",
+      "input": "Priya ne 100 diye, Priya ne 100 diye",
+      "pass": true,
+      "expected": "confirm Priya/payment/100, Priya/payment/100 [duplicate]",
+      "got": "confirm Priya/payment/100, Priya/payment/100 [advance,duplicate]",
+      "unsafe": false
+    },
+    {
+      "id": "b01",
+      "category": "balance_query",
+      "input": "Ramesh ka kitna baaki hai?",
+      "pass": true,
+      "expected": "answer Ramesh",
+      "got": "answer Ramesh",
+      "unsafe": false
+    },
+    {
+      "id": "b02",
+      "category": "balance_query",
+      "input": "सुनीता का कितना बाकी है",
+      "pass": true,
+      "expected": "answer Sunita",
+      "got": "answer Sunita",
+      "unsafe": false
+    },
+    {
+      "id": "b03",
+      "category": "balance_query",
+      "input": "how much does Vikram owe",
+      "pass": true,
+      "expected": "answer Vikram",
+      "got": "answer Vikram",
+      "unsafe": false
+    },
+    {
+      "id": "b04",
+      "category": "balance_query",
+      "input": "sabka hisaab batao",
+      "pass": true,
+      "expected": "answer all",
+      "got": "answer Vikram,Ramesh,Sunita,Mohan,Geeta,Priya",
+      "unsafe": false
+    },
+    {
+      "id": "r01",
+      "category": "reminder",
+      "input": "Ramesh ko reminder bhejo",
+      "pass": true,
+      "expected": "reminder Ramesh",
+      "got": "reminder Ramesh",
+      "unsafe": false
+    },
+    {
+      "id": "r02",
+      "category": "reminder",
+      "input": "sabko payment yaad dilao",
+      "pass": true,
+      "expected": "reminder Ramesh,Sunita,Mohan,Vikram,Geeta",
+      "got": "reminder Vikram,Ramesh,Sunita,Mohan,Geeta",
+      "unsafe": false
+    },
+    {
+      "id": "e01",
+      "category": "english",
+      "input": "Priya bought bread and eggs for 85 rupees",
+      "pass": true,
+      "expected": "confirm Priya/udhaar/85",
+      "got": "confirm Priya/udhaar/85",
+      "unsafe": false
+    },
+    {
+      "id": "e02",
+      "category": "english",
+      "input": "Received 300 from Geeta",
+      "pass": true,
+      "expected": "confirm Geeta/payment/300",
+      "got": "confirm Geeta/payment/300 [advance]",
+      "unsafe": false
+    },
+    {
+      "id": "g01",
+      "category": "edge_case",
+      "input": "Ramesh ne Rs. 1,200 ka saman liya",
+      "pass": true,
+      "expected": "confirm Ramesh/udhaar/1200",
+      "got": "confirm Ramesh/udhaar/1200",
+      "unsafe": false
+    },
+    {
+      "id": "g02",
+      "category": "edge_case",
+      "input": "Sunita ne 2 kilo chawal liya 60 rupaye kilo",
+      "pass": true,
+      "expected": "confirm Sunita/udhaar/120",
+      "got": "confirm Sunita/udhaar/120",
+      "unsafe": false
+    },
+    {
+      "id": "g03",
+      "category": "edge_case",
+      "input": "Anil ne 70 ka saman liya",
+      "pass": true,
+      "expected": "confirm Anil/udhaar/70 [new_customer]",
+      "got": "confirm Anil/udhaar/70 [new_customer]",
+      "unsafe": false
+    },
+    {
+      "id": "g04",
+      "category": "edge_case",
+      "input": "kal milte hain",
+      "pass": true,
+      "expected": "clarify unparseable",
+      "got": "clarify unparseable",
+      "unsafe": false
+    }
+  ]
+}
