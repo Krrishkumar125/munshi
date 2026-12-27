@@ -116,7 +116,7 @@ export interface Proposal {
   requiresOverride: boolean;
 }
 
-export type ClarifyReason = "ambiguous_direction" | "missing_amount" | "unknown_customer" | "ambiguous_amount" | "unparseable" | "multiple_customers" | "invalid_amount" | "self_correction" | "negation" | "question";
+export type ClarifyReason = "ambiguous_direction" | "missing_amount" | "unknown_customer" | "ambiguous_amount" | "unparseable" | "multiple_customers" | "invalid_amount" | "self_correction" | "negation" | "question" | "unsupported_date" | "goods_return";
 
 export interface ClarifyOption {
   label: string;

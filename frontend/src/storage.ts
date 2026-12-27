@@ -17,21 +17,29 @@ export const defaultSettings = (): Settings => ({
   reminderLang: "hinglish",
 });
 
-export function loadLedger(): Ledger | null {
+export type LedgerSnapshot = { ledger: Ledger | null; raw: string | null; error: string };
+
+export function readSnapshot(): LedgerSnapshot {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(LEDGER_KEY);
-    return raw ? parseLedger(JSON.parse(raw)) : null;
+    raw = localStorage.getItem(LEDGER_KEY);
+    return { raw, ledger: raw === null ? null : parseLedger(JSON.parse(raw)), error: "" };
   } catch {
-    return null;
+    return { raw, ledger: null, error: raw === null
+      ? "Browser storage unavailable. Enable storage and reload before recording entries."
+      : "Saved data could not be read. Download the original before restoring a valid backup." };
   }
 }
 
-export function saveLedger(l: Ledger): void {
-  try {
-    localStorage.setItem(LEDGER_KEY, JSON.stringify(l));
-  } catch {
-    /* storage full or blocked: the app keeps working in memory */
+/** Detect a newer tab or a cleared ledger before writing. Never claim success on a quota error. */
+export function writeSnapshot(next: Ledger, previous: LedgerSnapshot, restore = false): LedgerSnapshot {
+  if (previous.error && !restore) throw new Error(previous.error);
+  const raw = JSON.stringify(next);
+  if (localStorage.getItem(LEDGER_KEY) !== previous.raw) {
+    throw new Error("This ledger changed in another tab. Reload before making changes.");
   }
+  localStorage.setItem(LEDGER_KEY, raw);
+  return { ledger: next, raw, error: "" };
 }
 
 export function loadSettings(): Settings {
@@ -57,11 +65,6 @@ export function saveSettings(s: Settings): void {
   } catch {
     /* ignore */
   }
-}
-
-export function forgetEverything(): void {
-  localStorage.removeItem(LEDGER_KEY);
-  localStorage.removeItem(SETTINGS_KEY);
 }
 
 export function download(filename: string, text: string, type: string): void {

@@ -5,7 +5,7 @@ export const DUPLICATE_WINDOW_MS = 5 * 60 * 1000;
 
 export function makeId(prefix = "id"): string {
   const g = globalThis as { crypto?: { randomUUID?: () => string } };
-  const r = g.crypto?.randomUUID ? g.crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  const r = g.crypto?.randomUUID ? g.crypto.randomUUID() : Math.random().toString(36).slice(2, 10);
   return prefix + "_" + r;
 }
 
@@ -25,13 +25,17 @@ export function balanceOf(ledger: Ledger, customerId: string): number {
 }
 
 export function balances(ledger: Ledger): CustomerBalance[] {
-  return ledger.customers
-    .map((c) => {
-      const own = ledger.entries.filter((e) => e.customerId === c.id);
-      const last = own.reduce<string | null>((acc, e) => (!acc || e.createdAt > acc ? e.createdAt : acc), null);
-      return { customerId: c.id, name: c.name, balancePaise: balanceOf(ledger, c.id), lastEntryAt: last };
-    })
-    .sort((a, b) => b.balancePaise - a.balancePaise || a.name.localeCompare(b.name));
+  const accounts = new Map<string, CustomerBalance>();
+  for (const c of ledger.customers) {
+    accounts.set(c.id, { customerId: c.id, name: c.name, balancePaise: 0, lastEntryAt: null });
+  }
+  for (const e of ledger.entries) {
+    const account = accounts.get(e.customerId);
+    if (!account) throw new Error("Entry has no customer");
+    account.balancePaise += signed(e);
+    if (!account.lastEntryAt || Date.parse(account.lastEntryAt) < Date.parse(e.createdAt)) account.lastEntryAt = e.createdAt;
+  }
+  return [...accounts.values()].sort((a, b) => b.balancePaise - a.balancePaise || a.name.localeCompare(b.name));
 }
 
 export function totalOutstanding(ledger: Ledger): number {
@@ -53,10 +57,16 @@ export function recentDuplicates(ledger: Ledger, customerId: string, direction: 
 export function applyProposals(ledger: Ledger, proposals: Proposal[], now: Date, idGen: (p: string) => string = makeId): Ledger {
   const customers = ledger.customers.slice();
   const entries = ledger.entries.slice();
+  let volume = entries.reduce((total, e) => total + e.amountPaise, 0);
   for (const p of proposals) {
+    if (!p.customerName.trim() || (p.direction !== "udhaar" && p.direction !== "payment")) throw new Error("Check the name and transaction type");
+    volume += p.amountPaise;
+    if (!Number.isSafeInteger(volume)) throw new Error("Amount outside exact ledger range");
     if (!Number.isInteger(p.amountPaise) || p.amountPaise <= 0) throw new Error("Refusing to save a non-positive or non-integer amount");
     let c = p.customerId ? customers.find((x) => x.id === p.customerId) : undefined;
-    if (!c) c = customers.find((x) => norm(x.name) === norm(p.customerName));
+    const match = findCustomer({ ...ledger, customers }, p.customerName);
+    if (p.customerId && (!c || match?.id !== p.customerId)) throw new Error("Customer changed. Review this entry again.");
+    c ??= match;
     if (!c) {
       c = { id: idGen("cust"), name: p.customerName.trim(), aliases: [], createdAt: now.toISOString() };
       customers.push(c);
@@ -91,6 +101,9 @@ export function clearLedger(ledger: Ledger): Ledger {
 export function addAlias(ledger: Ledger, customerId: string, alias: string): Ledger {
   const a = alias.trim();
   if (!a) return ledger;
+  const owner = findCustomer(ledger, a);
+  if (owner && owner.id !== customerId) throw new Error("This name already belongs to " + owner.name);
+  if (owner) return ledger;
   return { ...ledger, customers: ledger.customers.map((c) => (c.id === customerId && !c.aliases.some((x) => norm(x) === norm(a)) ? { ...c, aliases: [...c.aliases, a] } : c)) };
 }
 
@@ -114,10 +127,26 @@ export function parseLedger(x: unknown): Ledger {
     return { id: c.id, name: c.name, aliases: Array.isArray(c.aliases) ? c.aliases.filter((a): a is string => typeof a === "string") : [], createdAt: typeof c.createdAt === "string" ? c.createdAt : new Date(0).toISOString() };
   });
   const ids = new Set(customers.map((c) => c.id));
+  if (ids.size !== customers.length) throw new Error("Duplicate customer ID");
+  const names = new Map<string, string>();
+  for (const c of customers) {
+    if (!c.id.trim() || !c.name.trim()) throw new Error("Missing customer ID or name");
+    for (const name of [c.name, ...c.aliases]) {
+      const key = norm(name.trim());
+      if (!key || (names.has(key) && names.get(key) !== c.id)) throw new Error("Ambiguous customer name or alias");
+      names.set(key, c.id);
+    }
+  }
+  let volume = 0;
+  const entryIds = new Set<string>();
   const entries: Entry[] = x.entries.map((e, i) => {
     if (!isObj(e) || typeof e.id !== "string" || typeof e.customerId !== "string" || !ids.has(e.customerId)) throw new Error("Bad entry at index " + i);
+    if (!e.id.trim() || entryIds.has(e.id)) throw new Error("Invalid or duplicate entry ID");
+    entryIds.add(e.id);
     if (e.direction !== "udhaar" && e.direction !== "payment") throw new Error("Bad direction at entry " + i);
     if (typeof e.amountPaise !== "number" || !Number.isInteger(e.amountPaise) || e.amountPaise <= 0) throw new Error("Bad amount at entry " + i);
+    volume += e.amountPaise;
+    if (!Number.isSafeInteger(volume)) throw new Error("Amount outside exact ledger range");
     if (typeof e.createdAt !== "string" || Number.isNaN(Date.parse(e.createdAt))) throw new Error("Bad date at entry " + i);
     return {
       id: e.id, customerId: e.customerId, direction: e.direction, amountPaise: e.amountPaise,

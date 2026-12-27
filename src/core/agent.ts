@@ -5,7 +5,7 @@ import { applyProposals, balanceOf, balances, findCustomer, makeId, recentDuplic
 import { formatINR, toPaise } from "./money.js";
 import { draftReminder } from "./reminder.js";
 import { toCSV, toStatementJSON } from "./export.js";
-import { norm, tokenize } from "./numbers.js";
+import { norm, normalizeDigits, tokenize } from "./numbers.js";
 
 export interface Provider {
   name: string;
@@ -203,7 +203,16 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
   const words = tokenize(input.replace(/\u2019/g, "'")).filter((x) => x.kind === "word");
   const negated = words.some((x) => NEGATION.has(x.norm));
   const asked = /[?\uFF1F]\s*$/.test(input.trim()) || (words.length > 0 && QUESTION_STARTS.has(words[0].norm));
-  const early = NEGATIVE.test(input)
+  const numericText = normalizeDigits(input);
+  const dated = /\b(?:kal|parso|parson|yesterday|tomorrow|last week)\b|(?:^|\s)(?:कल|परसों)(?=\s|$)/i.test(input);
+  const returnOfGoods = /(?:\b(?:saman|samaan|maal|goods|item)\b|सामान|माल)\s+(?:wapas|vaapas|vapas|return|वापस)|\breturned (?:the )?(?:goods|items?)\b/i.test(input);
+  const early = dated && extraction.entries.some(e => e.amount !== null)
+    ? { reason: "unsupported_date" as const, why: "the note names another day", question: "This ledger records entries for today. I can't backdate or schedule a payment. Please check the date before recording it." }
+    : returnOfGoods
+    ? { reason: "goods_return" as const, why: "a goods return is different from a payment", question: "This sounds like a return of goods. Please check the original sale. I haven't recorded a cash payment." }
+    : /\d+\.\d{3,}/.test(numericText)
+    ? { reason: "invalid_amount" as const, why: "a number has more than two decimal places", question: "Please state a rupee amount with at most two decimal places." }
+    : NEGATIVE.test(numericText)
     ? { reason: "invalid_amount" as const, why: "a negative amount was found", question: "Amounts cannot be negative. To reduce what someone owes, record a payment (jama) with the positive amount, for example: \"Ramesh ne 500 jama kiye\"." }
     : CORRECTION.test(input)
       ? { reason: "self_correction" as const, why: "the note corrects itself", question: "This note seems to correct itself, so I will not guess which number is final. Please type the final version once, for example: \"Ramesh ne 60 ka saman liya\"." }
@@ -337,7 +346,7 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
     let requiresOverride = false;
     if (!c) warnings.push({ kind: "new_customer", message: e.customer + " is new and will be added to your ledger" });
     const dupLedger = c ? recentDuplicates(ledger, c.id, dir, amountPaise, now) : [];
-    const dupBatch = extraction.entries.slice(0, i).some((o) => o.customer && norm(o.customer) === norm(e.customer!) && o.direction === dir && o.amount === e.amount);
+    const dupBatch = extraction.entries.slice(0, i).some((o) => o.customer && (c ? findCustomer(ledger, o.customer)?.id === c.id : norm(o.customer) === norm(e.customer!)) && o.direction === dir && o.amount === e.amount);
     if (dupLedger.length || dupBatch) {
       requiresOverride = true;
       warnings.push({ kind: "duplicate", message: dupLedger.length ? "Same " + dirLabel(dir) + " of " + formatINR(amountPaise) + " for " + e.customer + " was saved less than 5 minutes ago" : "This exact entry appears twice in your note" });
@@ -406,7 +415,7 @@ export function recheckProposals(ledger: Ledger, proposals: Proposal[], now: Dat
     const warnings = p.warnings.filter((w) => w.kind === "edited");
     let requiresOverride = false;
     if (!c) warnings.push({ kind: "new_customer", message: p.customerName + " is new and will be added to your ledger" });
-    const dupBatch = proposals.slice(0, i).some((o) => norm(o.customerName) === norm(p.customerName) && o.direction === p.direction && o.amountPaise === p.amountPaise);
+    const dupBatch = proposals.slice(0, i).some((o) => (c ? findCustomer(ledger, o.customerName)?.id === c.id : norm(o.customerName) === norm(p.customerName)) && o.direction === p.direction && o.amountPaise === p.amountPaise);
     if ((c && recentDuplicates(ledger, c.id, p.direction, p.amountPaise, now).length) || dupBatch) {
       requiresOverride = true;
       warnings.push({ kind: "duplicate", message: "Possible duplicate of a recent entry" });

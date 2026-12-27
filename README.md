@@ -2,7 +2,7 @@
 
 **An AI agent that does a kirana shop owner's evening udhaar (credit) hisaab: it turns spoken or typed Hinglish notes into a verified ledger, and drafts polite payment reminders.**
 
-Live demo: https://krrishkumar125.github.io/munshi/ (no login, works on a phone, works offline)
+Live demo: https://krrishkumar125.github.io/munshi/ (no login, phone-friendly, offline reload after the production app has cached successfully)
 
 Demo video (2:35): https://github.com/Krrishkumar125/munshi/releases/download/v1.0.0/munshi-demo.mp4
 
@@ -41,6 +41,22 @@ Type or speak one sentence in Hinglish, English or Hindi (Devanagari). Munshi sh
 6. `draft_payment_reminder` or `export_statement`: finished reminder text to copy (never sent automatically), or a CSV and JSON statement to download.
 
 The result is ready to use straight away: a live ledger with exact balances, per-customer history, reminders and exports.
+
+### From demo to daily use
+
+1. **Start fresh** replaces the sample shop after confirmation. Export first if you added any records. In Settings, enter your shop name and choose a language.
+2. Type or speak a transaction, review the highlighted source and confirm. The dashboard separates the outstanding total from today's credit and receipts, using the device's calendar day.
+3. Open **Khata** or **Ledger**. Search by name or nickname, filter by balance or sort by oldest activity. Activity dates show the latest transaction, not a contractual due date.
+4. Select a customer, enter a partial payment or choose **Full amount**, then review the new balance. Munshi flags matching recent payments. This action records money already received. It never collects money.
+5. Print a running statement, export one customer's CSV or draft a reminder. The single-customer exports omit private source notes. The whole-shop CSV includes them.
+
+### Backups and offline limits
+
+Use the whole-shop JSON export for backups. It includes notes and recent runs. Keep it private. Restore accepts either the exported statement or raw v1 data and recalculates totals from entries. Confirm the shop, entry count and amount due before replacing the ledger. Ambiguous nicknames, repeated IDs, unknown customers and unsafe amounts block import.
+
+Storage is local to one browser profile. Keep regular backups off the device. Changes detected from another tab block stale writes. Use one editing tab at a time because localStorage cannot guarantee atomic updates across simultaneous writers. A storage error leaves the previous ledger in place. Unreadable data is available for download before recovery.
+
+The production build registers a service worker on HTTPS or localhost. Once installed, it caches the app shell only. Typed entry, review, balances and exports work without a network. Speech recognition, the optional server and a fresh copy of the saved evaluation may require connectivity. Development mode has no offline worker.
 
 ### Safety rules built into the agent
 
@@ -93,9 +109,9 @@ CI fails if any case would save a wrong entry silently (an "unsafe save").
 These are measured behaviours, not bugs hidden by the eval. None of them saves anything without the owner pressing Confirm, and every confirm card shows the source words and the new balance.
 
 - **Misspelled names.** "Rameshh ne 100 ka saman liya" is read as a new customer "Rameshh" (the card shows a "new customer" warning), not as Ramesh. Add the spelling as a nickname in the Ledger tab.
-- **Settling a balance.** "Ramesh ka hisaab clear kar do" is answered as a balance question. Munshi does not settle for you; record the payment as "Ramesh ne 1250 jama kiye".
-- **Past-day phrasing.** "Ramesh ne kal 100 jama kiye" saves with today's date. Backdating is not supported.
-- **Returns of goods.** "100 ka saman wapas kiya" is read as a payment of 100. Check the card.
+- **Settling a balance.** "Ramesh ka hisaab clear kar do" is answered as a balance question. Use the customer payment form to confirm receipt.
+- **Past-day phrasing.** "Ramesh ne kal 100 jama kiye" now pauses for clarification. Backdating is not supported.
+- **Returns of goods.** "100 ka saman wapas kiya" now prompts a review. There is no dedicated merchandise return transaction. Other phrasing can still be misread.
 - **Partial payments in one sentence.** "100 ka saman liya usme se 40 de diye" has two competing numbers, so Munshi asks which is the amount instead of splitting it.
 - **Family words.** "Ramesh ke bete ne 300 ka saman liya" is posted to Ramesh's account, since that is how a kirana owner usually keeps it.
 - **Negation and questions** are never saved. They get a question back.
@@ -115,6 +131,10 @@ API:
 
 - `GET /api/health`: returns 200 with which providers are configured (never the keys).
 - `POST /api/agent/run`: body `{ "input": "Ramesh ne 2 kilo chawal liya 120 rupaye", "ledger": {...}, "overrides": {}, "simulateOutage": false }`. Returns the plan, the tool trace, provider attempts and the outcome. The server is stateless; the ledger lives on the owner's device.
+
+### Browser checks
+
+After `npm run build`, run `npx playwright install chromium` and `npx playwright test`. These tests use disposable browser profiles and fictional customers. They cover mobile and desktop payment review, restoration, offline use, quota errors and stale tabs.
 
 ## Project layout
 
@@ -137,11 +157,11 @@ scripts/run-eval.ts
 
 ## Third-party libraries
 
-Runtime: React 18, React DOM 18, Express 4. Development: Vite 6, @vitejs/plugin-react, TypeScript 5, Vitest 3, tsx, and type packages (@types/react, @types/react-dom, @types/express, @types/node). Hosted model APIs (optional, server only): Groq and Google Gemini. Voice input uses the browser's built-in Web Speech API. No other libraries.
+Runtime: React 18, React DOM 18, Express 4. Development: Vite 6, @vitejs/plugin-react, TypeScript 5, Vitest 3, Playwright, tsx, and type packages (@types/react, @types/react-dom, @types/express, @types/node). Hosted model APIs (optional, server only): Groq and Google Gemini. Voice input uses the browser's built-in Web Speech API. No other libraries.
 
 ## Privacy
 
-All demo customers and the shop are fictional. The ledger stays in the owner's browser. With a server configured, only the current sentence and the ledger needed for the lookup are sent to the server, and only the sentence plus customer names go to the model provider.
+Demo data is fictional. The default parser runs on the device. If you configure a server, it receives the current input, overrides, shop details, customers and aliases, and transaction IDs, amounts, directions and dates. Historical notes, item details and run history are omitted. Exports are assembled locally. Browser speech recognition may use a remote service. Only point the app at a server you trust.
 
 ## AI coding assistants
 

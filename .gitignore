@@ -8,3 +8,6 @@ server/dist/
 .DS_Store
 coverage/
 .scratch/
+
+test-results/
+playwright-report/
