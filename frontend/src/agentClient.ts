@@ -1,4 +1,4 @@
-import { runAgent, ProviderUnavailable, type AgentRun, type EntryOverride, type Ledger, type Provider } from "../../src/core/index.js";
+import { runAgent, toCSV, toStatementJSON, ProviderUnavailable, type AgentRun, type EntryOverride, type Ledger, type Provider } from "../../src/core/index.js";
 import type { Settings } from "./storage";
 
 function hostedStub(name: string, outage: boolean): Provider {
@@ -24,24 +24,35 @@ function looksLikeRun(x: unknown): x is AgentRun {
 export async function runClientAgent(input: string, ledger: Ledger, settings: Settings, overrides: Record<number, EntryOverride>): Promise<AgentRun> {
   const url = settings.backendUrl.trim().replace(/\/$/, "");
   if (url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 15000);
+      const context: Ledger = {
+        ...ledger, runs: [],
+        entries: ledger.entries.map(({ id, customerId, direction, amountPaise, createdAt }) =>
+          ({ id, customerId, direction, amountPaise, createdAt, note: "" })),
+      };
       const res = await fetch(url + "/api/agent/run", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input, ledger, overrides, simulateOutage: settings.simulateOutage }),
+        body: JSON.stringify({ input, ledger: context, overrides, simulateOutage: settings.simulateOutage }),
         signal: ctrl.signal,
       });
-      clearTimeout(timer);
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data: unknown = await res.json();
       if (!looksLikeRun(data)) throw new Error("unexpected response");
+      // Build exports from the owner's full local ledger, including private notes.
+      if (data.outcome.kind === "export") {
+        data.outcome.csv = toCSV(ledger);
+        data.outcome.json = toStatementJSON(ledger, new Date());
+      }
       return data;
     } catch (err) {
       const msg = (err as Error).name === "AbortError" ? "timed out" : (err as Error).message;
       const server: Provider = { name: "munshi-server", extract: async () => { throw new Error("server unreachable (" + msg + "), continuing on this device"); } };
       return runAgent(input, ledger, { overrides, providers: [server] });
+    } finally {
+      clearTimeout(timer);
     }
   }
   return runAgent(input, ledger, { overrides, providers: [hostedStub("groq", settings.simulateOutage), hostedStub("gemini", settings.simulateOutage)] });

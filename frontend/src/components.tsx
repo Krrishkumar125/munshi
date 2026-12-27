@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { formatINR, type AgentRun, type ClarifyOption, type Direction, type EntryOverride, type Lang, type Outcome, type Proposal, type ReminderDraft, type Span } from "../../src/core/index.js";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { parseAmount, formatINR, type AgentRun, type ClarifyOption, type Direction, type EntryOverride, type Lang, type Outcome, type Proposal, type ReminderDraft, type Span } from "../../src/core/index.js";
 import type { Strings } from "./i18n";
 
 export function Highlight({ text, offset, marks }: { text: string; offset: number; marks: { span?: Span; cls: string; title: string }[] }) {
@@ -76,12 +76,13 @@ export function ConfirmCard({ p, input, t, onSave, onCancel, onEdit }: { p: Prop
   const [amount, setAmount] = useState(String(p.amountPaise / 100));
   const [ack, setAck] = useState(false);
   useEffect(() => {
+    setAck(false);
     setName(p.customerName);
     setDir(p.direction);
     setAmount(String(p.amountPaise / 100));
   }, [p]);
-  const amt = Number(amount);
-  const valid = name.trim().length > 0 && Number.isFinite(amt) && amt > 0 && amt < 10000000;
+  const paise = parseAmount(amount);
+  const valid = name.trim().length > 0 && paise !== null;
   const offset = p.sourceSpan[0];
   const text = input.slice(p.sourceSpan[0], p.sourceSpan[1]) || p.sourceText;
   return (
@@ -115,7 +116,7 @@ export function ConfirmCard({ p, input, t, onSave, onCancel, onEdit }: { p: Prop
           </label>
           <label>Amount (₹) <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <div className="row">
-            <button className="primary" disabled={!valid} onClick={() => { onEdit({ ...p, customerName: name.trim(), direction: dir, amountPaise: Math.round(amt * 100) }); setEditing(false); }}>Apply edit</button>
+            <button className="primary" disabled={!valid} onClick={() => { onEdit({ ...p, customerName: name.trim(), direction: dir, amountPaise: paise! }); setEditing(false); }}>Apply edit</button>
             <button onClick={() => setEditing(false)}>{t.cancel}</button>
           </div>
         </div>
@@ -136,7 +137,7 @@ export function ConfirmCard({ p, input, t, onSave, onCancel, onEdit }: { p: Prop
 export function ClarifyCard({ outcome, onAnswer }: { outcome: Extract<Outcome, { kind: "clarify" }>; onAnswer: (o: EntryOverride) => void }) {
   const [amount, setAmount] = useState("");
   const [customer, setCustomer] = useState("");
-  const amt = Number(amount);
+  const paise = parseAmount(amount);
   return (
     <div className="clarify">
       <div className="qhead">Munshi needs one answer before saving anything</div>
@@ -147,9 +148,9 @@ export function ClarifyCard({ outcome, onAnswer }: { outcome: Extract<Outcome, {
         ))}
       </div>
       {outcome.acceptsAmount && (
-        <form className="row" onSubmit={(e) => { e.preventDefault(); if (amt > 0) onAnswer({ amount: amt }); }}>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); if (paise !== null) onAnswer({ amount: paise / 100 }); }}>
           <input inputMode="decimal" placeholder="Amount in ₹" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount in rupees" />
-          <button className="primary" disabled={!(amt > 0 && amt < 10000000)}>Use this amount</button>
+          <button className="primary" disabled={paise === null}>Use this amount</button>
         </form>
       )}
       {outcome.acceptsCustomer && (
@@ -206,21 +207,20 @@ export function ReminderList({ drafts, lang, setLang, t }: { drafts: ReminderDra
 }
 
 export function Modal({ title, children, confirmLabel, danger, onConfirm, onClose }: { title: string; children: ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
   return (
-    <div className="backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    <dialog className="modal" ref={dialog} aria-label={title} onCancel={onClose}>
         <h3>{title}</h3>
         <div>{children}</div>
         <div className="row end">
           <button onClick={onClose}>Cancel</button>
           <button className={danger ? "danger" : "primary"} onClick={onConfirm}>{confirmLabel}</button>
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }

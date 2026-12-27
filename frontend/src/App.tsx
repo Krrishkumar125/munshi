@@ -1,43 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  addAlias, applyProposals, balances, clearLedger, deleteCustomer, deleteEntry, demoLedger, draftReminder, formatINR, parseLedger,
+  applyProposals, balances, clearLedger, dayTotals, demoLedger, emptyLedger, formatINR, importStatement,
   recheckProposals, recordRun, runEval, toCSV, toStatementJSON, totalOutstanding, TRY_SENTENCES,
-  type AgentRun, type EntryOverride, type EvalReport, type Lang, type Ledger, type Proposal, type ReminderDraft,
+  type AgentRun, type EntryOverride, type EvalReport, type Lang, type Ledger, type Proposal,
 } from "../../src/core/index.js";
 import { runClientAgent, checkHealth } from "./agentClient";
 import { AiTab } from "./AiTab";
 import { ClarifyCard, ConfirmCard, CopyButton, Modal, PlanAndTrace, ReminderList } from "./components";
 import { STRINGS } from "./i18n";
 import { listen, speechSupported } from "./speech";
-import { download, forgetEverything, loadLedger, loadSettings, saveLedger, saveSettings, type Settings } from "./storage";
+import { Accounts, type Decision } from "./Accounts";
+import { download, defaultSettings, readSnapshot, loadSettings, writeSnapshot, saveSettings, type Settings } from "./storage";
 
 type Tab = "agent" | "ledger" | "eval" | "ai" | "settings";
-type ModalState = { title: string; body: string; confirmLabel: string; danger?: boolean; action: () => void } | null;
-
-const STEP_MS = 260;
-
 export default function App() {
-  const firstVisit = useRef(false);
-  const [ledger, setLedger] = useState<Ledger>(() => {
-    const stored = loadLedger();
-    if (stored) return stored;
-    firstVisit.current = true;
-    return demoLedger();
-  });
+  const [initial] = useState(readSnapshot);
+  const snapshot = useRef(initial);
+  const [ledger, updateLedger] = useState<Ledger>(() => initial.ledger ?? (initial.error ? emptyLedger() : demoLedger()));
+  const [storageError, setStorageError] = useState(initial.error);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [tab, setTab] = useState<Tab>("agent");
   const [input, setInput] = useState("");
+  const resultRef = useRef<HTMLElement>(null);
   const [run, setRun] = useState<AgentRun | null>(null);
-  const [reveal, setReveal] = useState(0);
+  const requestId = useRef(0);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [overrides, setOverrides] = useState<Record<number, EntryOverride>>({});
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<string>(firstVisit.current ? "Demo shop loaded with fictional customers. Clear the ledger in the Ledger tab to start fresh." : "");
-  const [modal, setModal] = useState<ModalState>(null);
+  const [toast, setToast] = useState("");
+  const [modal, setModal] = useState<Decision | null>(null);
   const [listening, setListening] = useState(false);
   const [voiceMsg, setVoiceMsg] = useState("");
   const [reminderLang, setReminderLang] = useState<Lang>(settings.reminderLang);
-  const [ledgerReminder, setLedgerReminder] = useState<ReminderDraft[] | null>(null);
   const [openCustomer, setOpenCustomer] = useState<string | null>(null);
   const [evalReport, setEvalReport] = useState<EvalReport | null>(null);
   const [evalSource, setEvalSource] = useState("");
@@ -46,45 +40,86 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null);
   const t = STRINGS[ledger.language];
 
-  useEffect(() => saveLedger(ledger), [ledger]);
+  const hi = ledger.language === "hi";
+  const isDemo = ledger.entries.some(e => e.id.startsWith("e_demo_"));
+  const commit = useCallback((next: Ledger, restore = false, keepRun = false) => {
+    try {
+      snapshot.current = writeSnapshot(next, snapshot.current, restore);
+      updateLedger(next);
+      setStorageError("");
+      if (!keepRun) {
+        requestId.current++;
+        setRun(null);
+        setProposals([]);
+        setInput("");
+      }
+      return true;
+    } catch (error) {
+      setToast("");
+      setStorageError(error instanceof DOMException
+        ? "Could not save. Check browser storage or export a backup before continuing."
+        : (error as Error).message);
+      return false;
+    }
+  }, []);
+  const replace = (next: Ledger, message: string) => {
+    if (commit(next, true)) { setOpenCustomer(null); setToast(message); }
+  };
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if (e.key === null || e.key === "munshi:v1:ledger") setStorageError("Ledger changed in another tab. Reload for the latest entries.");
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
   useEffect(() => saveSettings({ ...settings, reminderLang }), [settings, reminderLang]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(""), 4500);
     return () => clearTimeout(id);
   }, [toast]);
+  const [today, setToday] = useState(() => new Date());
   useEffect(() => {
-    if (!run || reveal >= run.steps.length) return;
-    const id = setTimeout(() => setReveal((r) => r + 1), STEP_MS);
-    return () => clearTimeout(id);
-  }, [run, reveal]);
-
+    const timer = setInterval(() => setToday(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const day = useMemo(() => dayTotals(ledger, today), [ledger, today]);
   const bals = useMemo(() => balances(ledger), [ledger]);
-  const total = useMemo(() => totalOutstanding(ledger), [ledger]);
-  const done = !!run && reveal >= run.steps.length;
+  const owing = bals.filter(b => b.balancePaise > 0);
+  const total = owing.reduce((sum, b) => sum + b.balancePaise, 0);
+  const openAccount = (id: string) => { setOpenCustomer(id); setTab("ledger"); window.scrollTo(0,0); };
 
   const go = useCallback(async (text: string, ov: Record<number, EntryOverride> = {}) => {
     const clean = text.trim();
     if (!clean || busy) return;
+    const id = ++requestId.current;
     setBusy(true);
+    setRun(null);
+    setProposals([]);
     try {
       const r = await runClientAgent(clean, ledger, settings, ov);
+      if (id !== requestId.current) return;
       setRun(r);
-      setReveal(0);
       setOverrides(ov);
       setProposals(r.outcome.kind === "confirm" ? r.outcome.proposals : []);
-      setLedger((l) => recordRun(l, r));
+      commit(recordRun(ledger, r), false, true);
     } catch (err) {
       setToast("Munshi stopped safely: " + (err as Error).message + ". Nothing was saved.");
     } finally {
       setBusy(false);
     }
-  }, [busy, ledger, settings]);
+  }, [busy, ledger, settings, commit]);
 
   const save = (ids: string[]) => {
     const chosen = proposals.filter((p) => ids.includes(p.id));
-    const next = applyProposals(ledger, chosen, new Date());
-    setLedger(next);
+    let next: Ledger;
+    try {
+      next = applyProposals(ledger, chosen, new Date());
+      if (!commit(next, false, true)) return;
+    } catch (error) {
+      setToast((error as Error).message);
+      return;
+    }
     setProposals(recheckProposals(next, proposals.filter((p) => !ids.includes(p.id))));
     setToast(t.saved + ": " + chosen.map((p) => p.customerName + " " + formatINR(p.amountPaise)).join(", "));
   };
@@ -111,8 +146,8 @@ export default function App() {
   const exportJson = () => download("munshi-statement.json", toStatementJSON(ledger, new Date()), "application/json");
   const importJson = async (f: File) => {
     try {
-      const next = parseLedger(JSON.parse(await f.text()) as unknown);
-      setModal({ title: "Replace your ledger?", body: "Import " + next.customers.length + " customers and " + next.entries.length + " entries. Your current ledger on this device will be replaced.", confirmLabel: "Replace ledger", danger: true, action: () => { setLedger(next); setToast("Ledger imported"); } });
+      const next = importStatement(JSON.parse(await f.text()) as unknown);
+      setModal({ title: "Replace your ledger?", body: next.shopName + " · " + next.customers.length + " customers · " + next.entries.length + " entries · " + formatINR(totalOutstanding(next)) + " due. Your current ledger on this device will be replaced.", confirmLabel: "Replace ledger", danger: true, action: () => replace(next, "Ledger imported") });
     } catch (err) {
       setToast("Import failed: " + (err as Error).message);
     }
@@ -133,12 +168,15 @@ export default function App() {
   }, [tab, evalReport, loadEvalFile]);
 
   const outcome = run?.outcome;
+  useEffect(() => {
+    if (run) resultRef.current?.scrollIntoView({ block: "nearest" });
+  }, [run]);
 
   return (
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo">मुंशी</span>
+          <svg className="book" viewBox="0 0 54 54" width="48" height="48" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#124a3f"/><path d="M12 14q8-3 15 2 8-5 15-2v25q-8-3-15 2-7-5-15-2Z" fill="#fff6dc"/><path d="M27 16v25" stroke="#124a3f" strokeWidth="2"/><path d="M33 10h5v16l-2.5-2-2.5 2Z" fill="#e77d42"/></svg>
           <div>
             <h1>Munshi</h1>
             <div className="tagline">{t.tagline}</div>
@@ -146,28 +184,47 @@ export default function App() {
         </div>
         <div className="shop">
           <div className="shopname">{ledger.shopName}</div>
-          <div className="total">{t.outstanding}: <strong>{formatINR(total)}</strong></div>
+          <div className="muted">{settings.backendUrl ? "Connected mode" : hi ? "इस डिवाइस पर" : "On this device"}</div>
         </div>
       </header>
 
-      <nav className="tabs" role="tablist">
+      <nav className="tabs" aria-label="Munshi">
         {(["agent", "ledger", "eval", "ai", "settings"] as Tab[]).map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "tab active" : "tab"} onClick={() => setTab(k)}>{t[k]}</button>
+          <button key={k} aria-current={tab === k ? "page" : undefined} className={tab === k ? "tab active" : "tab"} onClick={() => { setOpenCustomer(null); setTab(k); }}>{t[k]}</button>
         ))}
       </nav>
 
+      {storageError && <div role="alert" className="warning storage">{storageError}
+        <div className="row wrap">
+          <button onClick={() => location.reload()}>Reload</button>
+          {snapshot.current.raw !== null && <button onClick={() => download("munshi-original.json", snapshot.current.raw!, "application/json")}>Download original</button>}
+          <button onClick={() => setTab("settings")}>Backup & restore</button>
+        </div>
+      </div>}
+      {isDemo && (tab === "agent" || tab === "ledger") && <div className="demoBar">
+        <span>{hi ? "डेमो खाता · काल्पनिक ग्राहक" : "Demo shop · sample entries included"}</span>
+        <button className="link" onClick={() => setModal({ title: hi ? "नई दुकान शुरू करें?" : "Start a new shop?", body: "This replaces the entire ledger, including any entries you added. Export a backup first if you need it.", confirmLabel: hi ? "शुरू करें" : "Start fresh", danger: true, action: () => replace(emptyLedger("My Kirana Store", ledger.language), "New shop created") })}>{hi ? "नई दुकान" : "Start fresh"} →</button>
+      </div>}
       {toast && <div className="toast" role="status">{toast}</div>}
 
       {tab === "agent" && (
-        <main>
+        <main className="workbench">
+          <section className="overview">
+            <div><span>{hi ? "कुल बकाया" : "To collect"}</span><strong>{formatINR(total)}</strong><span>{owing.length} {hi ? "ग्राहक" : "customers with a balance"}</span></div>
+            <div><span>{hi ? "आज का उधार" : "Credit today"}</span><strong>{formatINR(day.udhaar)}</strong></div>
+            <div><span>{hi ? "आज की जमा" : "Received today"}</span><strong>{formatINR(day.payment)}</strong></div>
+          </section>
+          <div className="workspace">
           <section className="card inputcard">
+            <h2>{hi ? "आज क्या लेनदेन हुआ?" : ledger.language === "en" ? "What happened at the shop?" : "Aaj ka hisaab"}</h2>
+            <p className="muted">{hi ? "बोलें या लिखें। जाँच के बाद ही सेव करें।" : "Type or speak in Hindi, English or Hinglish. Review before saving."}</p>
             <form onSubmit={(e) => { e.preventDefault(); void go(input); }}>
-              <textarea value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} rows={3} maxLength={1000} aria-label="What happened at the shop"
+              <textarea disabled={busy} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} rows={3} maxLength={1000} aria-label="What happened at the shop"
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void go(input); } }} />
               <div className="row wrap">
                 <button type="submit" className="primary big" disabled={busy || !input.trim()}>{busy ? "..." : t.run}</button>
-                <button type="button" className={listening ? "danger" : ""} onClick={mic} disabled={!speechSupported()} title={speechSupported() ? "Voice input" : "Voice input needs Chrome or Edge"}>
-                  {listening ? "● " + t.stop : "🎤 " + t.speak}
+                <button type="button" className={listening ? "danger" : ""} onClick={mic} disabled={busy || !speechSupported()} title={speechSupported() ? "Voice input" : "Voice input needs Chrome or Edge"}>
+                  {listening ? "● " + t.stop : t.speak}
                 </button>
                 <select value={settings.micLang} onChange={(e) => setSettings({ ...settings, micLang: e.target.value as Settings["micLang"] })} aria-label="Voice language">
                   <option value="hi-IN">हिन्दी / Hinglish (hi-IN)</option>
@@ -180,36 +237,34 @@ export default function App() {
             <div className="trylabel">{t.tryThis}:</div>
             <div className="chips">
               {TRY_SENTENCES.map((s) => (
-                <button key={s.text} className="chip" onClick={() => { setInput(s.text); void go(s.text); }} title={s.text}>{s.label}</button>
+                <button key={s.text} disabled={busy} className="chip" onClick={() => { setInput(s.text); void go(s.text); }} title={s.text}>{s.label}</button>
               ))}
             </div>
-            <div className="row wrap">
-              <button onClick={() => (ledger.entries.length ? setModal({ title: t.loadDemo + "?", body: "Replace the ledger on this device with the fictional demo shop (6 customers).", confirmLabel: t.loadDemo, action: () => { setLedger(demoLedger()); setRun(null); setToast("Demo shop loaded"); } }) : (setLedger(demoLedger()), setToast("Demo shop loaded")))}>📒 {t.loadDemo}</button>
-            </div>
+            <details className="engine"><summary>{hi ? "इंजन सेटिंग" : "Engine settings"}</summary>
             <div className="row wrap between">
               <label className="switch">
                 <input type="checkbox" checked={settings.simulateOutage} onChange={(e) => setSettings({ ...settings, simulateOutage: e.target.checked })} />
                 <span>{t.outage}</span>
               </label>
-              <span className="muted mode">Mode: {settings.backendUrl ? "server (" + settings.backendUrl + ")" : "on-device, works offline"}</span>
-            </div>
+              <span className="muted mode">Mode · {settings.backendUrl ? "server (" + settings.backendUrl + ")" : "on-device parser"}</span>
+            </div></details>
           </section>
 
           {run && (
             <>
               <div className="you">You said: <q>{run.input}</q></div>
-              <PlanAndTrace run={run} reveal={reveal} t={t} />
+              <details className="checks"><summary>{t.trace} · {run.steps.length} steps · {run.provider}</summary><PlanAndTrace run={run} reveal={run.steps.length} t={t} /></details>
             </>
           )}
 
-          {run && done && outcome && (
-            <section className="card result">
+          {run && outcome && (
+            <section ref={resultRef} className="card result" aria-live="polite">
               {outcome.kind === "confirm" && (
                 <>
                   <h3>Check and confirm {proposals.length > 1 ? "(" + proposals.length + " entries)" : ""}</h3>
                   {proposals.length === 0 && <p className="muted">All done. Nothing waiting.</p>}
                   {proposals.map((p) => (
-                    <ConfirmCard key={p.id} p={p} input={run.input} t={t} onSave={() => save([p.id])} onCancel={() => setProposals(proposals.filter((x) => x.id !== p.id))} onEdit={edit} />
+                    <ConfirmCard key={p.id} p={p} input={run.input} t={t} onSave={() => save([p.id])} onCancel={() => setProposals(recheckProposals(ledger, proposals.filter((x) => x.id !== p.id)))} onEdit={edit} />
                   ))}
                   {proposals.length > 1 && !proposals.some((p) => p.requiresOverride) && (
                     <button className="primary big" onClick={() => save(proposals.map((p) => p.id))}>{t.confirmAll}</button>
@@ -259,72 +314,32 @@ export default function App() {
               </ul>
             </section>
           )}
+          </div>
+          <aside className="card collect">
+            <div className="split"><h3>{hi ? "वसूली" : "Collections"}</h3><button className="link" onClick={() => setTab("ledger")}>{hi ? "सभी" : "View all"} →</button></div>
+            {owing.slice(0,5).map(b => <button key={b.customerId} className="custrow" onClick={() => openAccount(b.customerId)}>
+              <span className="avatar">{b.name[0]}</span>
+              <span className="cname">{b.name}<small>{b.lastEntryAt && new Date(b.lastEntryAt).toLocaleDateString("en-IN",{month:"short",day:"numeric"})}</small></span>
+              <strong>{formatINR(b.balancePaise)}</strong><span>›</span>
+            </button>)}
+            {!owing.length && <p>{hi ? "कोई बकाया नहीं" : "All caught up. No balances due."}</p>}
+            <p className="muted">{hi ? "जमा या रिमाइंडर के लिए नाम चुनें।" : "Choose a name to record a payment or draft a reminder."}</p>
+          </aside>
         </main>
       )}
 
       {tab === "ledger" && (
         <main>
+          <Accounts ledger={ledger} accounts={bals} open={openCustomer} select={setOpenCustomer}
+            commit={next => commit(next)} ask={setModal} notify={setToast} lang={reminderLang} setLang={setReminderLang}/>
           <section className="card">
+            <h3>{t.outstanding} · {formatINR(total)}</h3>
             <div className="row wrap">
-              <button className="primary" onClick={exportCsv}>{t.exportCsv}</button>
+              <button onClick={exportCsv}>{t.exportCsv}</button>
               <button onClick={exportJson}>{t.exportJson}</button>
               <button onClick={() => fileRef.current?.click()}>{t.importJson}</button>
-              <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ""; }} />
-              <button onClick={() => setModal({ title: t.loadDemo + "?", body: "Replace the ledger on this device with the fictional demo shop.", confirmLabel: t.loadDemo, action: () => { setLedger(demoLedger()); setToast("Demo shop loaded"); } })}>{t.loadDemo}</button>
-              <button className="danger" onClick={() => setModal({ title: t.clear + "?", body: "This deletes every customer and entry on this device. Export first if you want a copy.", confirmLabel: t.clear, danger: true, action: () => { setLedger(clearLedger(ledger)); setToast("Ledger cleared"); } })}>{t.clear}</button>
+              <button className="danger" onClick={() => setModal({ title: t.clear + "?", body: "This deletes every customer and entry on this device. Export first if you want a copy.", confirmLabel: t.clear, danger: true, action: () => replace(clearLedger(ledger), "Ledger cleared") })}>{t.clear}</button>
             </div>
-          </section>
-          {ledgerReminder && (
-            <section className="card">
-              <div className="row between"><h3>{t.reminder}</h3><button className="ghost" onClick={() => setLedgerReminder(null)}>✕</button></div>
-              <ReminderList drafts={ledgerReminder} lang={reminderLang} setLang={setReminderLang} t={t} />
-            </section>
-          )}
-          <section className="card">
-            <h3>{t.customers} ({bals.length}) · {t.outstanding} {formatINR(total)}</h3>
-            {bals.length === 0 && <p className="muted">{t.empty}</p>}
-            <ul className="customers">
-              {bals.map((b) => {
-                const c = ledger.customers.find((x) => x.id === b.customerId)!;
-                const own = ledger.entries.filter((e) => e.customerId === b.customerId).slice().reverse();
-                const open = openCustomer === b.customerId;
-                return (
-                  <li key={b.customerId} className="customer">
-                    <button className="custrow" onClick={() => setOpenCustomer(open ? null : b.customerId)} aria-expanded={open}>
-                      <span className="cname">{b.name}</span>
-                      <span className={"cbal " + (b.balancePaise > 0 ? "owe" : b.balancePaise < 0 ? "adv" : "")}>{b.balancePaise < 0 ? "advance " + formatINR(-b.balancePaise) : formatINR(b.balancePaise)}</span>
-                    </button>
-                    {open && (
-                      <div className="history">
-                        <div className="muted">Also known as: {c.aliases.length ? c.aliases.join(", ") : "none"}</div>
-                        <form className="row" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget.elements.namedItem("alias") as HTMLInputElement; setLedger(addAlias(ledger, c.id, f.value)); f.value = ""; }}>
-                          <input name="alias" placeholder="Add a nickname, e.g. Ramesh bhai or रमेश" aria-label="Add alias" />
-                          <button>Add alias</button>
-                        </form>
-                        <table>
-                          <thead><tr><th>Date</th><th>Type</th><th className="num">Amount</th><th>Note</th><th></th></tr></thead>
-                          <tbody>
-                            {own.map((e) => (
-                              <tr key={e.id}>
-                                <td>{new Date(e.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</td>
-                                <td className={e.direction}>{e.direction === "udhaar" ? "udhaar" : "jama"}</td>
-                                <td className="num">{formatINR(e.amountPaise)}</td>
-                                <td className="note">{e.note}</td>
-                                <td><button className="ghost small" aria-label="Delete entry" onClick={() => setModal({ title: "Delete this entry?", body: (e.direction === "udhaar" ? "Udhaar " : "Jama ") + formatINR(e.amountPaise) + " for " + b.name + ". This cannot be undone.", confirmLabel: t.delete, danger: true, action: () => setLedger(deleteEntry(ledger, e.id)) })}>✕</button></td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        <div className="row">
-                          <button className="primary" onClick={() => setLedgerReminder([draftReminder(b.name, b.balancePaise, ledger.shopName, b.lastEntryAt)])}>{t.reminder}</button>
-                          <button className="danger" onClick={() => setModal({ title: "Delete " + b.name + "?", body: "This removes " + b.name + " and all " + own.length + " entries (balance " + formatINR(b.balancePaise) + "). This cannot be undone.", confirmLabel: t.delete, danger: true, action: () => { setLedger(deleteCustomer(ledger, b.customerId)); setOpenCustomer(null); } })}>{t.delete} {b.name}</button>
-                        </div>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
           </section>
         </main>
       )}
@@ -382,9 +397,9 @@ export default function App() {
       {tab === "settings" && (
         <main>
           <section className="card form">
-            <label>Shop name <input value={ledger.shopName} maxLength={60} onChange={(e) => setLedger({ ...ledger, shopName: e.target.value || "My Kirana Store" })} /></label>
+            <label>Shop name <input value={ledger.shopName} maxLength={60} onChange={(e) => commit({ ...ledger, shopName: e.target.value || "My Kirana Store" })} /></label>
             <label>App language
-              <select value={ledger.language} onChange={(e) => setLedger({ ...ledger, language: e.target.value as Lang })}>
+              <select value={ledger.language} onChange={(e) => commit({ ...ledger, language: e.target.value as Lang })}>
                 <option value="en">English</option>
                 <option value="hinglish">Hinglish</option>
                 <option value="hi">हिन्दी</option>
@@ -412,22 +427,23 @@ export default function App() {
           </section>
           <section className="card">
             <h3>Memory on this device</h3>
-            <p className="muted">Munshi remembers your shop name, language, ledger, nicknames and the last 50 runs in this browser only. Nothing is uploaded unless you set a server URL.</p>
+            <p className="muted">Munshi remembers your shop name, language, ledger, nicknames and the last 50 runs in this browser only. With a server URL, the server receives the current input, customer names, aliases, balances via transactions, dates and shop details. Prior notes and run history stay on this device. Your browser may process speech online.</p>
             <div className="row wrap">
               <button onClick={exportJson}>{t.exportJson}</button>
               <button onClick={() => fileRef.current?.click()}>{t.importJson}</button>
-              <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ""; }} />
-              <button className="danger" onClick={() => setModal({ title: "Reset Munshi?", body: "Forget the ledger, settings and history on this device and start again with the demo shop.", confirmLabel: "Reset", danger: true, action: () => { forgetEverything(); setLedger(demoLedger()); setSettings(loadSettings()); setRun(null); setToast("Reset done"); } })}>Reset</button>
+              <button onClick={() => setModal({ title: t.loadDemo + "?", body: "Replace every account with six fictional customers. Export a backup first.", confirmLabel: t.loadDemo, danger: true, action: () => replace(demoLedger(), "Demo loaded") })}>{t.loadDemo}</button>
+              <button className="danger" onClick={() => setModal({ title: "Reset Munshi?", body: "Forget the ledger, settings and history on this device and start again with the demo shop.", confirmLabel: "Reset", danger: true, action: () => { if (commit(demoLedger(), true)) { setSettings(defaultSettings()); setReminderLang("hinglish"); setOpenCustomer(null); setToast("Reset done"); } } })}>Reset</button>
             </div>
             <CopyButton text={JSON.stringify(ledger)} t={t} />
           </section>
         </main>
       )}
 
+      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ""; }} />
       <footer className="foot">Munshi never sends messages or money. Every save needs your Confirm. Demo names are fictional.</footer>
 
       {modal && (
-        <Modal title={modal.title} confirmLabel={modal.confirmLabel} danger={modal.danger} onClose={() => setModal(null)} onConfirm={() => { modal.action(); setModal(null); }}>
+        <Modal title={modal.title} confirmLabel={modal.confirmLabel} danger={modal.danger} onClose={() => setModal(null)} onConfirm={() => { try { modal.action(); } catch (error) { setToast((error as Error).message); } setModal(null); }}>
           <p>{modal.body}</p>
         </Modal>
       )}
