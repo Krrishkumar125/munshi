@@ -83,5 +83,17 @@ export function createApp(env: ServerEnv, fetchImpl: FetchLike = fetch as unknow
 
   const staticDir = env.STATIC_DIR ?? resolve(process.cwd(), "frontend/dist");
   if (existsSync(staticDir)) app.use(express.static(staticDir));
+
+  // Body parser failures (malformed JSON, oversized bodies) otherwise fall through
+  // to the default HTML error page, which includes a stack trace outside production.
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(err);
+    const e = (err ?? {}) as { type?: string; status?: number; statusCode?: number };
+    if (e.type === "entity.parse.failed") return void res.status(400).json({ error: "request body must be valid JSON" });
+    if (e.type === "entity.too.large") return void res.status(413).json({ error: "request body is too large" });
+    const status = e.status ?? e.statusCode;
+    if (typeof status === "number" && status >= 400 && status < 500) return void res.status(status).json({ error: "bad request" });
+    res.status(500).json({ error: "server error; nothing was saved" });
+  });
   return app;
 }
