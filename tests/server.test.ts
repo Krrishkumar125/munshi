@@ -59,4 +59,23 @@ describe("server", () => {
     expect((await post({ input: "x".repeat(1001) })).status).toBe(400);
     expect((await post({ input: "Ramesh ne 100 liya", ledger: { version: 2 } })).status).toBe(400);
   });
+
+  it("returns JSON, not an HTML stack trace, for malformed JSON", async () => {
+    const res = await fetch(base + "/api/agent/run", { method: "POST", headers: { "content-type": "application/json" }, body: "{bad" });
+    expect(res.status).toBe(400);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: "request body must be valid JSON" });
+    expect(text).not.toContain("node_modules");
+  });
+
+  it("returns JSON for a body over the 512kb limit", async () => {
+    const res = await fetch(base + "/api/agent/run", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: "a".repeat(600_000) }),
+    });
+    expect(res.status).toBe(413);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({ error: "request body is too large" });
+  });
 });
