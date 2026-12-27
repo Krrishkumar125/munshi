@@ -20,7 +20,7 @@ test("find an alias, collect, restore and check a running statement", async ({pa
   await page.getByText("JSON nikalo").click();
   const file = await download;
   await page.getByText("Khata saaf karo", {exact:true}).click();
-  await page.getByRole("dialog").getByText("Khata saaf karo").click();
+  await page.getByRole("dialog").getByRole("button", {name:"Khata saaf karo", exact:true}).click();
   await page.locator('input[type=file]').setInputFiles(await file.path());
   await page.getByText("Replace ledger", {exact:true}).click();
   await page.reload();
