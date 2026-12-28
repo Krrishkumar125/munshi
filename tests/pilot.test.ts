@@ -171,9 +171,63 @@ describe("pilot ledger", () => {
     });
     expect(() => period(both, "a", "2026-02-30", today)).toThrow();
   });
+  it("requires repeat acknowledgement at exactly five minutes, then releases the check", () => {
+    const again: Action = {
+      type: "post",
+      id: "a",
+      kind: "payment",
+      amount: 20000,
+      received: true,
+      repeat: false,
+    };
+    expect(() => run(paid, again, new Date(+at + 300000))).toThrow("repeat");
+    expect(audit(run(paid, again, new Date(+at + 300001))).due).toBe(44000);
+  });
+  it("corrects the direction of a past entry without moving a paisa into today's sales", async () => {
+    const update = run(paid, { ...correction, kind: "payment", amount: 31051, received: true }, tomorrow);
+    const { book, totals } = await stage(await backup(update));
+    expect(history(book, "a").map((r) => r.balance)).toEqual([50000, 18949, -1051]);
+    expect(totals).toMatchObject({ due: 0, advance: 1051 });
+    expect(period(book, "a", today, today)).toEqual({ start: 50000, credit: 0, paid: 51051, end: -1051 });
+    expect(period(book, "a", "2026-12-23", "2026-12-23")).toEqual({
+      start: -1051,
+      credit: 0,
+      paid: 0,
+      end: -1051,
+    });
+    expect(slip(book, "a", today, today, (_, h) => h)).toContain("अग्रिम जमा ₹10.51");
+  });
 });
 
 describe("file boundary", () => {
+  it("orders imported entries by their original instant, even after a later correction", async () => {
+    const raw = structuredClone(v1);
+    raw.ledger.entries.reverse();
+    const { book } = await stage(JSON.stringify(raw));
+    expect(history(book, "station").map((r) => r.balance)).toEqual([50000, 84000, 64000]);
+    const next = run(
+      book,
+      { type: "correct", id: "station", target: "two", amount: 31000, kind: "udhaar", received: false },
+      tomorrow,
+    );
+    expect(history(next, "station").map((r) => r.balance)).toEqual([50000, 81000, 61000]);
+    expect((await stage(await backup(next))).book).toEqual(next);
+  });
+  it("refuses to infer a shop, accept invisible identities or silently change dates", async () => {
+    const bad = structuredClone(v1.ledger);
+    for (const input of [
+      { ...bad, shopName: undefined },
+      { ...bad, customers: [{ ...bad.customers[0], name: "\u200b" }, bad.customers[1]] },
+      { ...bad, customers: [{ ...bad.customers[0], createdAt: "broken" }, bad.customers[1]] },
+      { ...bad, entries: [{ ...bad.entries[0], createdAt: "2026-12-10T24:00:00Z" }] },
+      { ...v1, exportedAt: "2026-02-30T12:00:00Z" },
+      { ...v1, balances: [{ ...v1.balances[0], lastEntryAt: null }, v1.balances[1]] },
+    ])
+      await expect(stage(JSON.stringify(input))).rejects.toThrow();
+    const moved = structuredClone(paid);
+    moved.events[2].day = "2026-12-23";
+    expect(() => validate(moved)).toThrow();
+  });
   it("matches all v1 IDs and totals for both raw and wrapped files", async () => {
     for (const source of [v1, v1.ledger, JSON.parse(toStatementJSON(parseLedger(v1.ledger), at))]) {
       const { book, totals } = await stage(JSON.stringify(source));

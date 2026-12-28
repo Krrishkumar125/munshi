@@ -237,10 +237,11 @@ test("two concurrent tabs without broadcasts, racing clicks and a deliberate sec
     ),
   );
   await expect
-    .poll(async () => (await page.getByRole("dialog").count()) + (await other.getByRole("dialog").count()))
+    .poll(async () => (await page.getByRole("alert").count()) + (await other.getByRole("alert").count()))
     .toBe(1);
-  const loser = (await modal(page).count()) ? page : other;
-  await expect(modal(loser)).toContainText("Bahi badal gayi");
+  const loser = (await page.getByRole("alert").count()) ? page : other;
+  await expect(loser.getByRole("alert")).toContainText("Bahi badal gayi");
+  await expect(confirm(loser)).toHaveCount(0);
   await other.close();
   await page.reload();
   await station(page);
@@ -288,4 +289,85 @@ test("no hosted services, no microphone, no share target and an offline reload/w
   expect(JSON.parse(raw).totals.due).toBe(396500);
   expect(raw).not.toMatch(/unused.invalid|backendUrl/);
   expect(external).toEqual([]);
+});
+
+test("private search, mixed Hindi lookup, duplicate labels and optional promise dates", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto(url);
+  const search = page.getByLabel("Graahak khojein");
+  await search.fill("रमेश Station");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await search.fill("Station");
+  await btn(page, "Naya khata").click();
+  const name = page.getByLabel(/Naam · parchi/);
+  await expect(name).toHaveValue("");
+  await name.fill("Ramesh");
+  await page.getByLabel(/Niji pehchaan/).fill("Sta\u200btion");
+  await expect(modal(page).getByRole("alert")).toBeVisible();
+  await expect(btn(page, "Khata jaanchein")).toBeDisabled();
+  await page.getByLabel(/Niji pehchaan/).fill("स्टेशन");
+  await expect(btn(page, "Khata jaanchein")).toBeDisabled();
+  await page.getByLabel(/Niji pehchaan/).fill("Bus stop");
+  await page.getByLabel("Shuruaati rakam").fill("०.००");
+  await btn(page, "Khata jaanchein").click();
+  await btn(page, "Khata kholen").click();
+  await expect(balance(page)).toHaveText("₹0");
+  await page.locator(".private").click();
+  const date = page.getByLabel(/Vaade ki tareekh/);
+  const today = (await date.getAttribute("min"))!;
+  const offset = (n: number) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
+  await date.fill(offset(-1));
+  await expect(btn(page, "Note rakhein")).toBeDisabled();
+  await date.fill(offset(8));
+  await btn(page, "Note rakhein").click();
+  await expect(modal(page)).toHaveCount(0);
+  await page.locator(".private").click();
+  await expect(date).toHaveAttribute("min", today);
+  await date.fill(offset(1));
+  await btn(page, "Note rakhein").click();
+  await expect(modal(page)).toHaveCount(0);
+  const saved = JSON.parse(await download(page));
+  expect(saved.book.accounts[0].follow.date).toBe(offset(1));
+  expect(saved.totals.accounts[0]).toMatchObject({ count: 0, balance: 0 });
+});
+test("restoring an unchanged file cannot evict the rollback book", async ({ page }) => {
+  await page.goto(url);
+  await restore(page, JSON.stringify(v1));
+  const same = await download(page);
+  await files(page);
+  await upload(page, JSON.stringify(v1));
+  await expect(modal(page).getByRole("alert")).toContainText("pehle se khuli");
+  await expect(btn(page, "Bahi badlein")).toHaveCount(0);
+  const future = structuredClone(v1.ledger);
+  future.entries[0].createdAt = "2999-01-01T00:00:00Z";
+  await upload(page, JSON.stringify(future));
+  await expect(modal(page).getByRole("alert")).toContainText("aaj ke baad");
+  await expect(btn(page, "Bahi badlein")).toHaveCount(0);
+  await upload(page, same);
+  await check(page);
+  await btn(page, "Bahi badlein").click();
+  await expect(modal(page).getByRole("alert")).toContainText("pehle se khuli");
+  await close(page);
+  await files(page);
+  await btn(page, "Pichhli bahi lautaayein").click();
+  await expect(modal(page)).toContainText("Sharma Kirana");
+});
+
+test("large balances keep their paise on the same line in the Hindi directory", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto(url);
+  const shopName = "शिवशक्ति किराना एवं जनरल स्टोर स्टेशन रोड चौक के पास ठाकुरगंज पटना बिहार";
+  const legacy = structuredClone(v1.ledger);
+  legacy.shopName = shopName;
+  legacy.entries = [{ ...legacy.entries[0], amountPaise: 999999999 }];
+  await restore(page, JSON.stringify(legacy));
+  await btn(page, "हिन्दी").click();
+  await expect(page.locator(".total strong")).toHaveText("₹99,99,999.99");
+  expect(
+    await page
+      .locator(".total strong")
+      .evaluate((el) => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1),
+  ).toBe(true);
+  await expect(page.locator(".row").first()).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

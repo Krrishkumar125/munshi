@@ -91,6 +91,31 @@ export function errorMessage(e: unknown, t: T) {
       return t("Yeh naam pehle se hai. Alag pehchaan dein.", "यह नाम पहले से है। अलग पहचान दें।");
     case "size":
       return t("Bahi bahut badi hai. Seema 5 MB hai.", "बही बहुत बड़ी है। सीमा 5 MB है।");
+    case "unchanged":
+      return t(
+        "Yahi bahi pehle se khuli hai. Pichhli copy rakhi gayi hai.",
+        "यही बही पहले से खुली है। पिछली कॉपी रखी गई है।",
+      );
+    case "future":
+      return t(
+        "File mein aaj ke baad ki entry hai. Phone aur file ki tareekh jaanchein.",
+        "फ़ाइल में आज के बाद की एंट्री है। फ़ोन और फ़ाइल की तारीख़ जाँचें।",
+      );
+    case "date":
+      return t(
+        "Tareekh aur samay jaanchein. Koi badlaav nahi hua.",
+        "तारीख़ और समय जाँचें। कोई बदलाव नहीं हुआ।",
+      );
+    case "unsupported":
+      return t(
+        "Yeh file nahi khul sakti. Munshi ki v1 ya v2 file chunein.",
+        "यह फ़ाइल नहीं खुल सकती। मुंशी की v1 या v2 फ़ाइल चुनें।",
+      );
+    case "missing":
+      return t(
+        "Bahi ka record nahi mila. Apni aakhri backup file jaanchein.",
+        "बही का रिकॉर्ड नहीं मिला। अपनी आख़िरी बैकअप फ़ाइल जाँचें।",
+      );
     case "same":
       return t("Purani aur nayi entry ek jaisi hain.", "पुरानी और नई एंट्री एक जैसी हैं।");
     case "mismatch":
@@ -110,6 +135,7 @@ export type Props = {
   t: T;
   close: () => void;
   save: (change: Change, intent: string) => Promise<void>;
+  verify: () => Promise<boolean>;
   busy: boolean;
   error: string;
   stale: boolean;

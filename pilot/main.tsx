@@ -5,13 +5,14 @@ import {
   history,
   shopDay,
   keyName,
+  sampleHindi,
   opening,
   LedgerError,
   type Kind,
   type T,
   type Movement,
 } from "../src/pilot/book";
-import { openPilot, type Pilot, type Snapshot, type Change } from "../src/pilot/storage";
+import { openPilot, Recovery, type Pilot, type Snapshot, type Change } from "../src/pilot/storage";
 import {
   Logo,
   I,
@@ -28,23 +29,11 @@ import {
   type Props,
 } from "./ui";
 import { Entry, Follow, Add } from "./Entry";
-import { Files, Statement } from "./Files";
+import { Files, Rescue, Statement } from "./Files";
 import "./style.css";
 
 type View = "profile" | "add" | "files" | "note" | "slip" | { kind: Kind; old?: Movement } | null;
 
-// Optional Hindi search/display equivalents for the fictional seed only.
-const samples = new Map([
-  ["Ramesh", "रमेश"],
-  ["Station", "स्टेशन"],
-  ["Market", "मार्केट"],
-  ["Sunita", "सुनीता"],
-  ["Priya", "प्रिया"],
-  ["Gupta Ji", "गुप्ता जी"],
-  ["Mohan", "मोहन"],
-  ["Vikram", "विक्रम"],
-  ["Sharma Store", "शर्मा स्टोर"],
-]);
 function App() {
   const [hi, setHi] = useState(() => {
     try {
@@ -68,6 +57,7 @@ function App() {
   const [today, setToday] = useState(shopDay());
   const [limit, setLimit] = useState(12);
   const db = useRef<Pilot>();
+  const latest = useRef(0);
   const saving = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<HTMLButtonElement | null>(null);
@@ -92,6 +82,7 @@ function App() {
         }
         db.current = store;
         const initial = await store.load();
+        latest.current = initial.revision;
         setSnapshot(initial);
         select(initial.book.accounts[0]?.id ?? "");
       } catch (e) {
@@ -120,6 +111,23 @@ function App() {
       window.removeEventListener("focus", update);
     };
   }, []);
+  useEffect(() => {
+    if (!snapshot || stale) return;
+    // A page restored from the browser's history may miss tab notifications.
+    const check = async () => {
+      if (saving.current || document.hidden) return;
+      const ok = await db.current?.check(snapshot.revision, snapshot.book).catch(() => false);
+      if (!ok && !saving.current && latest.current === snapshot.revision) setStale(true);
+    };
+    window.addEventListener("pageshow", check);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("pageshow", check);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [snapshot, stale]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 2900);
@@ -187,12 +195,33 @@ function App() {
       </button>
     </header>
   );
+  // Do not keep deleted notes, obsolete balances, drafts or a copyable slip
+  // on screen while the owner is being asked to reopen the current book.
+  if (stale)
+    return (
+      <main>
+        {header}
+        <Notice error={errorMessage(new LedgerError("stale"), t)} stale t={t} />
+      </main>
+    );
   if (!snapshot)
     return (
       <main>
         {header}
         <section className="card blank">
-          {error ? (
+          {error instanceof Recovery ? (
+            <Rescue
+              error={error}
+              t={t}
+              verify={async () => {
+                const ok = await db.current
+                  ?.check(error.revision, error.intact, error.slot)
+                  .catch(() => false);
+                if (!ok) setStale(true);
+                return !!ok;
+              }}
+            />
+          ) : error ? (
             <>
               <p role="alert">{errorMessage(error, t)}</p>
               <p className="hint">
@@ -213,14 +242,15 @@ function App() {
   const book = snap.book;
   const auditData = audit(book);
   const current = book.accounts.find((a) => a.id === id);
-  const romanOrHindi = (s: string) => (book.demo ? (samples.get(s) ?? s) : s);
+  const romanOrHindi = (s: string) => sampleHindi(book, s);
   const display = (a: (typeof book.accounts)[number]) =>
     hi && book.demo ? { ...a, name: romanOrHindi(a.name), label: romanOrHindi(a.label) } : a;
+  const query = keyName(search);
   const visible = book.accounts
     .map((a, i) => ({ a, b: auditData.accounts[i].balance }))
     .filter(({ a }) =>
-      [a.name + " " + a.label, romanOrHindi(a.name) + " " + romanOrHindi(a.label)].some((s) =>
-        keyName(s).includes(keyName(search)),
+      [a.name, romanOrHindi(a.name)].some((name) =>
+        [a.label, romanOrHindi(a.label)].some((label) => keyName(name + " " + label).includes(query)),
       ),
     );
   const balance = auditData.accounts.find((a) => a.id === id)?.balance ?? 0;
@@ -232,6 +262,7 @@ function App() {
     setError(null);
     try {
       const result = await db.current.commit({ change, expected: snap.revision, intent });
+      latest.current = result.revision;
       setSnapshot(result);
       setToday(shopDay());
       panel(null);
@@ -277,21 +308,27 @@ function App() {
     busy,
     stale,
     save,
+    verify: async () => {
+      const ok = await db.current?.check(snap.revision, book).catch(() => false);
+      if (!ok) setStale(true);
+      return !!ok;
+    },
     close: () => open(null),
-    error: stale ? errorMessage(new LedgerError("stale"), t) : error ? errorMessage(error, t) : "",
+    error: error ? errorMessage(error, t) : "",
   };
   const showAccount = current && (inside || !search);
   const follow = current?.follow;
   return (
     <main className={inside ? "inside" : ""}>
       {header}
-      {stale && !view && <Notice {...p} />}
       <div className="workspace">
         <aside className="card directory">
-          <div className="hero">
-            <div className="shop">
+          <div
+            className={"hero" + (Math.max(auditData.due, auditData.advance) >= 10000000 ? " wide-total" : "")}
+          >
+            <div className="shop" title={book.shop}>
               <I name="shop" n={18} />
-              {book.demo && hi && book.shop === "Sharma Kirana" ? "शर्मा किराना" : book.shop}
+              <span>{book.demo && hi && book.shop === "Sharma Kirana" ? "शर्मा किराना" : book.shop}</span>
             </div>
             <div className="tag">{book.demo ? t("Demo", "डेमो") : t("Abhyaas", "अभ्यास")}</div>
             <div className="total">
@@ -417,7 +454,7 @@ function App() {
             </div>
             <button
               className={"private" + (follow ? " flagged" : "")}
-              disabled={stale}
+              disabled={stale || !current.active}
               onClick={() => open("note")}
             >
               <I name={follow ? "flag" : "note"} n={19} />
@@ -523,7 +560,9 @@ function App() {
         </span>
       </footer>
       {toast}
-      {view === "add" && <Add p={p} initial={search} />}
+      {view === "add" && (
+        <Add p={p} initial={visible.length || search.trim().length > 60 ? "" : search.trim()} />
+      )}
       {current && view === "profile" && <Add p={p} initial={current.name} existing={current} />}
       {view === "files" && <Files p={p} />}
       {current && view === "note" && <Follow p={p} a={display(current)} />}

@@ -17,9 +17,9 @@ const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 const plain = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const text = (s: unknown, length: number, empty = false) =>
   typeof s === "string" &&
-  (empty || !!s.trim()) &&
+  ((empty && !s) || !!keyName(s)) &&
   s.length <= length &&
-  !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(s);
+  !/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/.test(s);
 const key = (s: unknown) => text(s, 160) && typeof s === "string" && s.trim() === s;
 function exact(o: unknown, allowed: string[]) {
   requireValue(plain(o) && Object.keys(o).every((k) => allowed.includes(k)));
@@ -135,7 +135,8 @@ export function validate(book: Book): Book {
       if (e.replaces !== undefined)
         requireValue(previous?.kind === "reversal" && previous.reverses === e.replaces);
       else {
-        requireValue(e.version > last);
+        // Only a correction can belong to a day other than its recording day.
+        requireValue(e.version > last && e.day === shopDay(new Date(e.recorded)));
         if (opening(e.kind)) {
           requireValue(!last);
           firstDay.set(e.account, e.day);
@@ -166,9 +167,12 @@ export async function backup(book: Book, now = new Date()) {
 function migrate(data: Record<string, unknown>) {
   const raw = "ledger" in data ? data.ledger : data;
   requireValue(plain(raw) && raw.version === 1 && Array.isArray(raw.customers) && Array.isArray(raw.entries));
+  requireValue(text(raw.shopName, 80));
+  if ("exportedAt" in data) requireValue(instant(data.exportedAt));
   for (const item of raw.customers) {
     requireValue(
       plain(item) &&
+        (!("createdAt" in item) || instant(item.createdAt)) &&
         (!("aliases" in item) ||
           (Array.isArray(item.aliases) && item.aliases.every((n: unknown) => text(n, 100)))),
     );
@@ -218,9 +222,20 @@ function migrate(data: Record<string, unknown>) {
     const list = data.balances;
     if (list !== undefined) {
       requireValue(Array.isArray(list) && list.length === original.length, "mismatch");
-      const supplied = new Map(list.map((item) => [item.customer, item.balanceInr]));
+      const supplied = new Map(
+        list.map((item) => {
+          requireValue(plain(item) && typeof item.customer === "string", "mismatch");
+          return [item.customer, item] as const;
+        }),
+      );
       requireValue(
-        original.every((a) => supplied.get(a.name) === a.balancePaise / 100),
+        original.every((a) => {
+          const row = supplied.get(a.name);
+          return (
+            row?.balanceInr === a.balancePaise / 100 &&
+            (!("lastEntryAt" in row) || row.lastEntryAt === a.lastEntryAt)
+          );
+        }),
         "mismatch",
       );
     }
