@@ -19,10 +19,10 @@ export const defaultSettings = (): Settings => ({
 
 export type LedgerSnapshot = { ledger: Ledger | null; raw: string | null; error: string };
 
-export function readSnapshot(): LedgerSnapshot {
+export function readSnapshot(key = LEDGER_KEY): LedgerSnapshot {
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(LEDGER_KEY);
+    raw = localStorage.getItem(key);
     return { raw, ledger: raw === null ? null : parseLedger(JSON.parse(raw)), error: "" };
   } catch {
     return { raw, ledger: null, error: raw === null
@@ -32,13 +32,13 @@ export function readSnapshot(): LedgerSnapshot {
 }
 
 /** Detect a newer tab or a cleared ledger before writing. Never claim success on a quota error. */
-export function writeSnapshot(next: Ledger, previous: LedgerSnapshot, restore = false): LedgerSnapshot {
+export function writeSnapshot(next: Ledger, previous: LedgerSnapshot, restore = false, key = LEDGER_KEY): LedgerSnapshot {
   if (previous.error && !restore) throw new Error(previous.error);
   const raw = JSON.stringify(next);
-  if (localStorage.getItem(LEDGER_KEY) !== previous.raw) {
+  if (localStorage.getItem(key) !== previous.raw) {
     throw new Error("This ledger changed in another tab. Reload before making changes.");
   }
-  localStorage.setItem(LEDGER_KEY, raw);
+  localStorage.setItem(key, raw);
   return { ledger: next, raw, error: "" };
 }
 

@@ -1,34 +1,114 @@
 import type { Direction, ExtractedEntry, Extraction, Intent, Span } from "./types.js";
-import { findNumbers, norm, tokenize, MONEY_AFTER, MONEY_BEFORE, MULTIPLIERS, FRACTIONS, PREFIXES, QTY_UNITS, UNIT_WORDS, type Token, type NumberSpan } from "./numbers.js";
+import { findNumbers, norm, tokenize, ITEMS, MONEY_AFTER, MONEY_BEFORE, MULTIPLIERS, FRACTIONS, PREFIXES, QTY_UNITS, UNIT_WORDS, type Token, type NumberSpan } from "./numbers.js";
 
 const set = (words: string[]) => new Set(words.map(norm));
 
-export const PAY_STRONG = set(["jama", "jamaa", "payment", "paid", "pay", "pays", "chukaya", "chukaye", "chukayi", "chuka", "chukta", "lautaya", "lautaye", "lautayi", "wapas", "wapis", "vapas", "received", "returned", "cleared", "repaid", "deposit", "\u091C\u092E\u093E", "\u091A\u0941\u0915\u093E\u092F\u093E", "\u091A\u0941\u0915\u093E\u090F", "\u0932\u094C\u091F\u093E\u092F\u093E", "\u0935\u093E\u092A\u0938", "\u092D\u0941\u0917\u0924\u093E\u0928"]);
-export const GET_VERBS = set(["mila", "mile", "mili", "aaye", "aaya", "aayi", "aye", "\u092E\u093F\u0932\u0947", "\u092E\u093F\u0932\u093E", "\u0906\u090F"]);
-export const UDHAAR_STRONG = set(["udhaar", "udhar", "udhaari", "udhari", "udhaar", "credit", "khata", "khate", "khaate", "likh", "likho", "likhna", "likhdo", "likhiye", "likhe", "\u0909\u0927\u093E\u0930", "\u0916\u093E\u0924\u0947", "\u0916\u093E\u0924\u093E", "\u0932\u093F\u0916", "\u0932\u093F\u0916\u094B", "\u0932\u093F\u0916\u0928\u093E", "\u0932\u093F\u0916\u0947\u0902"]);
-export const TAKE_VERBS = set(["liya", "liye", "li", "le", "lia", "lie", "lena", "took", "taken", "take", "bought", "buys", "purchased", "kharida", "kharide", "kharidi", "\u0932\u093F\u092F\u093E", "\u0932\u093F\u090F", "\u0932\u0940", "\u0932\u0947", "\u0916\u0930\u0940\u0926\u093E"]);
-export const GIVE_VERBS = set(["diya", "diye", "di", "de", "dia", "die", "dediya", "dediye", "dedia", "gave", "given", "give", "\u0926\u093F\u092F\u093E", "\u0926\u093F\u090F", "\u0926\u0940", "\u0926\u0947"]);
-const GONE = set(["gaya", "gayi", "gaye", "gya", "gyi", "gye", "gai", "\u0917\u092F\u093E", "\u0917\u0908", "\u0917\u090F"]);
-export const MARKER_NE = set(["ne", "\u0928\u0947"]);
-export const MARKER_KO = set(["ko", "\u0915\u094B"]);
-export const MARKER_SE = set(["se", "\u0938\u0947"]);
-export const FAMILY = set(["bete", "beta", "beti", "behen", "behan", "bahen", "papa", "mummy", "mata", "pita", "patni", "pati", "wife", "husband", "son", "daughter", "dost", "ladka", "ladki", "mama", "chacha", "uncle", "aunty", "\u092C\u0947\u091F\u0947", "\u092C\u0947\u091F\u093E", "\u092C\u0947\u091F\u0940", "\u092A\u0924\u094D\u0928\u0940", "\u092A\u0924\u093F"]);
-export const NEGATION = set(["nahi", "nahin", "mat", "not", "didn", "didnt", "don", "dont", "doesn", "never", "no", "\u0928\u0939\u0940\u0902", "\u0928\u0939\u0940", "\u092E\u0924"]);
-export const QUESTION_STARTS = set(["kya", "did", "does", "\u0915\u094D\u092F\u093E"]);
-const CHOICE = set(["ya", "or", "\u092F\u093E"]);
-const POSSESSIVE = set(["ka", "ki", "ke", "wale", "wali", "wala", "\u0915\u093E", "\u0915\u0940", "\u0915\u0947"]);
-const HONORIFICS = set(["bhai", "bhaiya", "ji", "jee", "didi", "aunty", "uncle", "sir", "madam", "sahab", "saab", "chacha", "chachi", "bhabhi", "\u092D\u093E\u0908", "\u091C\u0940", "\u0926\u0940\u0926\u0940", "\u092D\u0948\u092F\u093E"]);
-export const BALANCE_WORDS = set(["kitna", "kitne", "kitni", "balance", "baaki", "baki", "bakaya", "hisaab", "hisab", "owe", "owes", "outstanding", "pending", "due", "\u0915\u093F\u0924\u0928\u093E", "\u0915\u093F\u0924\u0928\u0947", "\u092C\u093E\u0915\u0940", "\u0939\u093F\u0938\u093E\u092C", "\u092C\u0915\u093E\u092F\u093E"]);
-export const REMINDER_WORDS = set(["reminder", "remind", "yaad", "message", "msg", "whatsapp", "tagada", "tagaada", "\u092F\u093E\u0926", "\u0930\u093F\u092E\u093E\u0907\u0902\u0921\u0930", "\u092E\u0948\u0938\u0947\u091C"]);
-export const EXPORT_WORDS = set(["export", "csv", "json", "download", "statement", "excel", "spreadsheet"]);
-export const ALL_WORDS = set(["sab", "sabka", "sabke", "sabko", "sabhi", "all", "everyone", "everybody", "\u0938\u092C", "\u0938\u092C\u0915\u093E", "\u0938\u092C\u0915\u094B", "\u0938\u092D\u0940"]);
-export const ITEMS = set(["chawal", "chaawal", "rice", "atta", "aata", "doodh", "dudh", "milk", "cheeni", "chini", "sugar", "dal", "daal", "tel", "oil", "sabun", "soap", "biscuit", "biscuits", "chai", "patti", "chaipatti", "tea", "maggi", "ande", "anda", "eggs", "egg", "bread", "namak", "salt", "ghee", "masala", "haldi", "mirchi", "paneer", "dahi", "makhan", "butter", "saman", "samaan", "saaman", "sabzi", "sabji", "aloo", "pyaz", "pyaaz", "kurkure", "chips", "coke", "toothpaste", "shampoo", "surf", "detergent", "namkeen", "poha", "suji", "besan", "cigarette", "agarbatti", "\u091A\u093E\u0935\u0932", "\u0906\u091F\u093E", "\u0926\u0942\u0927", "\u091A\u0940\u0928\u0940", "\u0926\u093E\u0932", "\u0924\u0947\u0932", "\u0938\u093E\u092C\u0941\u0928", "\u092C\u093F\u0938\u094D\u0915\u093F\u091F", "\u091A\u093E\u092F", "\u0905\u0902\u0921\u0947", "\u092C\u094D\u0930\u0947\u0921", "\u0928\u092E\u0915", "\u0918\u0940", "\u0938\u093E\u092E\u093E\u0928", "\u092E\u0948\u0917\u0940", "\u0938\u092C\u094D\u091C\u0940"]);
-const NAME_BEFORE_EN = set(["paid", "took", "bought", "gave", "owes", "returned", "pays", "has", "cleared", "repaid"]);
-const NAME_AFTER_EN = set(["from", "to", "for", "remind", "of", "does", "did"]);
-const STOP = set(["as", "every", "mark", "full", "system", "ignore", "previous", "instructions", "delete", "maine", "main", "mai", "mein", "me", "hum", "humne", "usne", "unhone", "aaj", "kal", "abhi", "total", "shop", "dukaan", "dukan", "customer", "the", "a", "an", "i", "my", "he", "she", "they", "we", "you", "it", "is", "was", "hai", "tha", "thi", "the", "ab", "aur", "bhi", "kuch", "ko", "ne", "se", "ka", "ki", "ke", "how", "much", "what", "please", "plz", "bhejo", "bana", "banao", "do", "karo", "kar", "kiya", "kiye", "kiya", "send", "draft", "write", "on", "in", "at", "today", "yesterday", "rupaye", "naya", "new", "entry", "add", "and", "make", "mujhe", "batao", "bata", "dikhao", "show", "\u092E\u0948\u0902\u0928\u0947", "\u0906\u091C", "\u0939\u0948", "\u0915\u0941\u091B", "\u092D\u0947\u091C\u094B", "\u092C\u0924\u093E\u0913"]);
+export const PAY_STRONG = set([
+  "jama", "jamah", "chukai", "लौटाए", "चुकाए", "चुकाई", "मिलगए", "jamaa", "payment",
+  "paid", "pay", "pays", "chukaya", "chukaye", "chukayi", "chuka", "chukta", "lautaya",
+  "lautaye", "lautayi", "wapas", "wapis", "vapas", "received", "returned", "cleared", "repaid",
+  "deposit", "जमा", "चुकाया", "लौटाया", "वापस", "भुगतान",
+]);
+export const GET_VERBS = set([
+  "mila", "miley", "milgaye", "मिली", "आया", "मिला", "मिलें", "mile", "mili",
+  "aaye", "aaya", "aayi", "aye", "मिले", "आए", "aagaye", "aagaya",
+]);
+export const UDHAAR_STRONG = set([
+  "udhaar", "उधारी", "उधार", "क्रेडिट", "udhar", "udhaari", "udhari", "credit", "khata",
+  "khate", "khaate", "likh", "likho", "likhna", "likhdo", "likhiye", "likhe", "खाते",
+  "खाता", "लिख", "लिखो", "लिखना", "लिखें",
+]);
+export const TAKE_VERBS = set([
+  "liya", "लिये", "खरीदे", "खरीदी", "लिया", "liye", "li", "le", "lia",
+  "lie", "lena", "took", "taken", "take", "bought", "buys", "purchased", "kharida",
+  "kharide", "kharidi", "लिए", "ली", "ले", "खरीदा",
+]);
+export const GIVE_VERBS = set([
+  "diya", "diye", "दिये", "देदी", "di", "de", "dia", "die", "dediya",
+  "dediye", "dedia", "gave", "given", "give", "दिया", "दिए", "दी", "दे",
+]);
+const SENT = set([
+  "bheja", "bheje", "bheji", "bhejey", "भेजे", "भेजा", "भेजी", "sent",
+]);
+const GONE = set([
+  "gaya", "gayi", "gaye", "gya", "gyi", "gye", "gai", "गया", "गई",
+  "गए", "गये",
+]);
+export const MARKER_NE = set([
+  "ne", "ने",
+]);
+export const MARKER_KO = set([
+  "ko", "को",
+]);
+export const MARKER_SE = set([
+  "se", "से",
+]);
+export const FAMILY = set([
+  "bete", "beta", "beti", "behen", "behan", "bahen", "papa", "mummy", "mata",
+  "pita", "patni", "pati", "wife", "husband", "son", "daughter", "dost", "ladka",
+  "ladki", "mama", "chacha", "uncle", "aunty", "बेटे", "बेटा", "बेटी", "पत्नी",
+  "पति",
+]);
+export const NEGATION = set([
+  "nahi", "nhi", "nahii", "naheen", "nai", "नहिं", "ना", "बिना", "without",
+  "hasn", "wasn", "nahin", "mat", "not", "didn", "didnt", "don", "dont",
+  "doesn", "never", "no", "नहीं", "नही", "मत",
+]);
+export const QUESTION_STARTS = set([
+  "kya", "did", "does", "क्या",
+]);
+const CHOICE = set([
+  "ya", "or", "या",
+]);
+const POSSESSIVE = set([
+  "ka", "ki", "ke", "wale", "wali", "wala", "का", "की", "के",
+]);
+const HONORIFICS = set([
+  "bhai", "bhaiya", "ji", "jee", "didi", "aunty", "uncle", "sir", "madam",
+  "sahab", "saab", "chacha", "chachi", "bhabhi", "भाई", "जी", "दीदी", "भैया",
+]);
+export const BALANCE_WORDS = set([
+  "kitna", "kitne", "kitni", "balance", "baaki", "baki", "bakaya", "hisaab", "hisab",
+  "owe", "owes", "outstanding", "pending", "due", "कितना", "कितने", "बाकी", "हिसाब",
+  "बकाया",
+]);
+export const REMINDER_WORDS = set([
+  "reminder", "remind", "yaad", "message", "msg", "whatsapp", "tagada", "tagaada", "याद",
+  "रिमाइंडर", "मैसेज",
+]);
+export const EXPORT_WORDS = set([
+  "export", "csv", "json", "download", "statement", "excel", "spreadsheet",
+]);
+export const ALL_WORDS = set([
+  "sab", "sabka", "sabke", "sabko", "sabhi", "all", "everyone", "everybody", "सब",
+  "सबका", "सबको", "सभी",
+]);
+
+const NAME_BEFORE_EN = set([
+  "paid", "took", "bought", "gave", "owes", "returned", "pays", "has", "cleared",
+  "repaid",
+]);
+const NAME_AFTER_EN = set([
+  "from", "to", "for", "remind", "of", "does", "did",
+]);
+const STOP = set([
+  "upi", "यूपीआई", "paytm", "phonepe", "gpay", "cash", "नकद", "कैश", "online",
+  "ऑनलाइन", "bank", "बैंक", "account", "खाते", "usme", "usmein", "उसमें", "उसमे",
+  "उसने", "इसमें", "में", "दुकान", "mal", "maal", "माल", "रुपए", "as",
+  "every", "mark", "full", "system", "ignore", "previous", "instructions", "delete", "maine",
+  "main", "mai", "mein", "me", "hum", "humne", "usne", "unhone", "aaj",
+  "kal", "abhi", "total", "shop", "dukaan", "dukan", "customer", "the", "a",
+  "an", "i", "my", "he", "she", "they", "we", "you", "it",
+  "is", "was", "hai", "tha", "thi", "ab", "aur", "bhi", "kuch",
+  "ko", "ne", "se", "ka", "ki", "ke", "how", "much", "what",
+  "please", "plz", "bhejo", "bana", "banao", "do", "karo", "kar", "kiya",
+  "kiye", "send", "draft", "write", "on", "in", "at", "today", "yesterday",
+  "rupaye", "naya", "new", "entry", "add", "and", "make", "mujhe", "batao",
+  "bata", "dikhao", "show", "मैंने", "आज", "है", "कुछ", "भेजो", "बताओ",
+]);
 
 function isLexical(n: string): boolean {
-  return STOP.has(n) || PAY_STRONG.has(n) || GET_VERBS.has(n) || UDHAAR_STRONG.has(n) || TAKE_VERBS.has(n) || GIVE_VERBS.has(n) || GONE.has(n) || MARKER_NE.has(n) || MARKER_KO.has(n) || MARKER_SE.has(n) || POSSESSIVE.has(n) || HONORIFICS.has(n) || FAMILY.has(n) || BALANCE_WORDS.has(n) || REMINDER_WORDS.has(n) || EXPORT_WORDS.has(n) || ALL_WORDS.has(n) || ITEMS.has(n) || QTY_UNITS.has(n) || MONEY_AFTER.has(n) || MONEY_BEFORE.has(n) || UNIT_WORDS.has(n) || MULTIPLIERS.has(n) || FRACTIONS.has(n) || PREFIXES.has(n) || NAME_BEFORE_EN.has(n) || NAME_AFTER_EN.has(n);
+  return STOP.has(n) || SENT.has(n) || PAY_STRONG.has(n) || GET_VERBS.has(n) || UDHAAR_STRONG.has(n) || TAKE_VERBS.has(n) || GIVE_VERBS.has(n) || GONE.has(n) || MARKER_NE.has(n) || MARKER_KO.has(n) || MARKER_SE.has(n) || POSSESSIVE.has(n) || HONORIFICS.has(n) || FAMILY.has(n) || BALANCE_WORDS.has(n) || REMINDER_WORDS.has(n) || EXPORT_WORDS.has(n) || ALL_WORDS.has(n) || ITEMS.has(n) || QTY_UNITS.has(n) || MONEY_AFTER.has(n) || MONEY_BEFORE.has(n) || UNIT_WORDS.has(n) || MULTIPLIERS.has(n) || FRACTIONS.has(n) || PREFIXES.has(n) || NAME_BEFORE_EN.has(n) || NAME_AFTER_EN.has(n);
 }
 
 export interface KnownCustomer {
@@ -50,24 +130,46 @@ interface NameHit {
   tokenIndex: number;
 }
 
-function aliasMap(ctx: ParseContext): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const c of ctx.knownCustomers) {
-    m.set(norm(c.name), c.name);
-    for (const a of c.aliases) m.set(norm(a), c.name);
+// Keep the exact token range of the longest known alias. A marker after
+// "Gupta Ji" or "Sharma Store" must not create a second customer.
+type AliasIndex = { names: Map<string, string>; prefixes: Set<string> };
+function aliasMap(ctx: ParseContext): AliasIndex {
+  const names = new Map<string, string>();
+  const prefixes = new Set<string>();
+  for (const customer of ctx.knownCustomers) {
+    for (const label of [customer.name, ...customer.aliases]) {
+      const words = norm(label).trim().split(/\s+/);
+      names.set(words.join(" "), customer.name);
+      for (let n = 1; n < words.length; n++) prefixes.add(words.slice(0, n).join(" "));
+    }
   }
-  return m;
+  return { names, prefixes };
 }
 
-function findCustomer(tokens: Token[], from: number, to: number, aliases: Map<string, string>): NameHit | null {
-  // 1. Known customers by name or alias (single word or two-word alias).
+function knownNames(tokens: Token[], from: number, to: number, index: AliasIndex): NameHit[] {
+  const hits: NameHit[] = [];
   for (let i = from; i < to; i++) {
-    const t = tokens[i];
-    if (t.kind !== "word") continue;
-    const two = i + 1 < to ? t.norm + " " + tokens[i + 1].norm : "";
-    if (two && aliases.has(two)) return { name: aliases.get(two)!, span: [t.start, tokens[i + 1].end], tokenIndex: i };
-    if (aliases.has(t.norm)) return { name: aliases.get(t.norm)!, span: [t.start, t.end], tokenIndex: i };
+    let key = "";
+    let hit: NameHit | undefined;
+    let end = i;
+    for (let j = i; j < to && tokens[j].kind === "word"; j++) {
+      key = key ? key + " " + tokens[j].norm : tokens[j].norm;
+      const name = index.names.get(key);
+      if (name) {
+        hit = { name, tokenIndex: i, span: [tokens[i].start, tokens[j].end] };
+        end = j;
+      }
+      if (!index.prefixes.has(key)) break;
+    }
+    if (hit) hits.push(hit);
+    i = end;
   }
+  return hits;
+}
+
+function findCustomer(tokens: Token[], from: number, to: number, aliases: AliasIndex): NameHit | null {
+  const known = knownNames(tokens, from, to, aliases)[0];
+  if (known) return known;
   const ok = (i: number) => {
     const t = tokens[i];
     return !!t && i >= from && i < to && t.kind === "word" && t.norm.length >= 2 && !isLexical(t.norm);
@@ -94,28 +196,21 @@ function findCustomer(tokens: Token[], from: number, to: number, aliases: Map<st
 }
 
 /** Every distinct customer named in a clause: known names and aliases, plus words before ne, ko or se. */
-function customersIn(tokens: Token[], from: number, to: number, aliases: Map<string, string>): string[] {
+function customersIn(tokens: Token[], from: number, to: number, aliases: AliasIndex): string[] {
   const found = new Map<string, string>();
-  const ok = (j: number) => j >= from && j < to && tokens[j].kind === "word" && tokens[j].norm.length >= 2 && !isLexical(tokens[j].norm);
-  for (let i = from; i < to; i++) {
-    const t = tokens[i];
-    if (t.kind !== "word") continue;
-    const two = i + 1 < to ? t.norm + " " + tokens[i + 1].norm : "";
-    if (two && aliases.has(two)) {
-      const nm = aliases.get(two)!;
-      found.set(norm(nm), nm);
-      i++;
-    } else if (aliases.has(t.norm)) {
-      const nm = aliases.get(t.norm)!;
-      found.set(norm(nm), nm);
-    }
+  const consumed = new Set<number>();
+  for (const hit of knownNames(tokens, from, to, aliases)) {
+    found.set(norm(hit.name), hit.name);
+    for (let i = hit.tokenIndex; i < to && tokens[i].start < hit.span[1]; i++) consumed.add(i);
   }
   for (let i = from; i < to; i++) {
     const n = tokens[i].norm;
     if (tokens[i].kind !== "word" || !(MARKER_NE.has(n) || MARKER_KO.has(n) || MARKER_SE.has(n))) continue;
     let j = i - 1;
-    while (j >= from && HONORIFICS.has(tokens[j].norm)) j--;
-    if (ok(j) && !found.has(norm(aliases.get(tokens[j].norm) ?? tokens[j].text))) found.set(norm(tokens[j].text), titleCase(tokens[j].text));
+    while (j >= from && !consumed.has(j) && HONORIFICS.has(tokens[j].norm)) j--;
+    if (j >= from && !consumed.has(j) && tokens[j].kind === "word" && tokens[j].norm.length >= 2 && !isLexical(tokens[j].norm)) {
+      found.set(tokens[j].norm, titleCase(tokens[j].text));
+    }
   }
   return [...found.values()];
 }
@@ -126,8 +221,11 @@ interface DirectionHit {
   span?: Span;
 }
 
+const ENTRY_WORDS = set(["khata", "khate", "khaate", "likh", "likho", "likhna", "likhdo", "likhiye", "likhe",
+  "खाते", "खाता", "लिख", "लिखो", "लिखना", "लिखें"]);
 function findDirection(tokens: Token[], from: number, to: number, name: NameHit | null): DirectionHit {
   let hasNe = false, hasKo = false, hasSe = false, gone = false, choice = false;
+  let sent: Token | undefined;
   let pay: Token | undefined, udh: Token | undefined, take: Token | undefined, give: Token | undefined, get: Token | undefined;
   for (let i = from; i < to; i++) {
     const t = tokens[i];
@@ -137,8 +235,10 @@ function findDirection(tokens: Token[], from: number, to: number, name: NameHit 
     else if (MARKER_SE.has(n)) hasSe = true;
     if (GONE.has(n)) gone = true;
     if (CHOICE.has(n)) choice = true;
+    if (SENT.has(n)) sent = t;
     if (!pay && PAY_STRONG.has(n)) pay = t;
-    if (!udh && UDHAAR_STRONG.has(n)) udh = t;
+    if (UDHAAR_STRONG.has(n) && (!udh || ENTRY_WORDS.has(udh.norm))) udh = t;
+    if ((n === "aa" || n === "आ") && i+1 < to && GONE.has(tokens[i+1].norm)) get = t;
     if (!take && TAKE_VERBS.has(n)) take = t;
     if (!give && GIVE_VERBS.has(n)) give = t;
     if (!get && GET_VERBS.has(n)) get = t;
@@ -146,19 +246,23 @@ function findDirection(tokens: Token[], from: number, to: number, name: NameHit 
   const hit = (d: Direction, t: Token): DirectionHit => ({ direction: d, word: t.text, span: [t.start, t.end] });
   // "jama kiye ya udhaar liya": the owner offered both answers, so neither is chosen.
   if (choice && pay && (udh || take)) return { direction: null };
+  if (sent && (hasNe || hasSe) && !hasKo) return hit("payment", sent);
+  // A payment to a customer is not necessarily money received by the shop.
+  if (pay && hasKo && !hasNe && !hasSe) return { direction: null };
   if (pay) return hit("payment", pay);
-  if (udh) return hit("udhaar", udh);
+  // "likh do" requests an entry. It must not reverse "paise mile" or "ne diye".
+  if (udh && !ENTRY_WORDS.has(udh.norm)) return hit("udhaar", udh);
   if (take) return hit(hasSe && !hasNe ? "payment" : "udhaar", take);
   if (get) return hit(hasKo && !hasSe ? "udhaar" : "payment", get);
   if (give) {
-    if (hasNe) return hit("payment", give);
+    if (hasNe || (hasSe && !hasKo)) return hit("payment", give);
     if (hasKo) return hit("udhaar", give);
     if (gone) return hit("payment", give);
     // English: "Ramesh gave 200" is a payment, "gave Ramesh 200" is goods or cash handed out.
     if (name && give.start > name.span[1] && /^[a-z]/i.test(give.text)) return hit("payment", give);
     if (name && give.start < name.span[0] && /^[a-z]/i.test(give.text)) return hit("udhaar", give);
   }
-  return { direction: null };
+  return udh ? hit("udhaar", udh) : { direction: null };
 }
 
 function findItem(tokens: Token[], from: number, to: number): string | undefined {
@@ -192,7 +296,7 @@ interface Clause {
   to: number;
 }
 
-function splitClauses(tokens: Token[], aliases: Map<string, string>): Clause[] {
+function splitClauses(tokens: Token[], aliases: AliasIndex): Clause[] {
   const raw: Clause[] = [];
   let start = 0;
   tokens.forEach((t, i) => {
@@ -240,14 +344,19 @@ export function parseUtterance(input: string, ctx: ParseContext): Extraction {
     const name = findCustomer(tokens, c.from, c.to, aliases);
     const dir = findDirection(tokens, c.from, c.to, name);
     const nums = findNumbers(tokens, c.from, c.to);
-    const qty = nums.find((n) => n.role === "quantity");
+    const quantities = nums.filter(n => n.role === "quantity");
+    const qty = quantities.length === 1 ? quantities[0] : undefined;
     const money = nums.filter((n) => n.role !== "quantity");
     let amount: number | null = null;
     let amountSpan: Span | undefined;
     let rate: number | undefined;
-    const strong = money.filter((n) => n.role === "money");
-    const pick = money.length === 1 ? money[0] : strong.length === 1 ? strong[0] : money.length > 1 && money.every((m) => m.value === money[0].value) ? money[0] : undefined;
-    if (pick) {
+    const pick = money.length === 1 ? money[0] : undefined;
+    // "1 <unrecognised product> diya" could be an item count, not a rupee.
+    const following = pick && tokens[pick.tokenEnd];
+    const uncertainQuantity = pick?.role === "bare" && following?.kind === "word"
+      && !isLexical(following.norm) && tokens.slice(pick.tokenEnd + 1, c.to)
+        .some(t => GIVE_VERBS.has(t.norm) || TAKE_VERBS.has(t.norm));
+    if (pick && !uncertainQuantity) {
       amount = pick.value;
       amountSpan = pick.span;
       if (pick.perUnit && qty && qty.unit && norm(qty.unit).slice(0, 2) === norm(pick.perUnit).slice(0, 2)) {
@@ -273,7 +382,7 @@ export function parseUtterance(input: string, ctx: ParseContext): Extraction {
       amountSpan,
       amountCandidates: money.map((m) => m.value),
       rate,
-      item: findItem(tokens, c.from, c.to),
+      item: quantities.length > 1 ? undefined : findItem(tokens, c.from, c.to),
       quantity: qty ? qty.value : undefined,
       unit: qty ? qty.unit : undefined,
     });

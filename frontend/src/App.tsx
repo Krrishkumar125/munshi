@@ -142,6 +142,8 @@ export default function App() {
     });
   };
 
+  useEffect(() => () => stopRef.current?.(), []);
+
   const exportCsv = () => download("munshi-ledger.csv", toCSV(ledger), "text/csv");
   const exportJson = () => download("munshi-statement.json", toStatementJSON(ledger, new Date()), "application/json");
   const importJson = async (f: File) => {
@@ -183,6 +185,7 @@ export default function App() {
           </div>
         </div>
         <div className="shop">
+          <a className="counterLink" href="#counter">{hi ? "काउंटर का अभ्यास" : "Try the practice counter"} →</a>
           <div className="shopname">{ledger.shopName}</div>
           <div className="muted">{settings.backendUrl ? "Connected mode" : hi ? "इस डिवाइस पर" : "On this device"}</div>
         </div>

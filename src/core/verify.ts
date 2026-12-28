@@ -40,15 +40,13 @@ export function verifyEntry(input: string, e: ExtractedEntry, ctx: ParseContext)
     const known = ctx.knownCustomers.find((c) => norm(c.name) === norm(e.customer!));
     if (known) for (const a of known.aliases) wanted.add(norm(a));
     const toks = tokenize(input);
-    for (let i = 0; i < toks.length && !customerOk; i++) {
-      const one = toks[i].norm;
-      const two = i + 1 < toks.length ? one + " " + toks[i + 1].norm : "";
-      if (wanted.has(two)) {
+    for (const label of wanted) {
+      const parts = label.trim().split(/\s+/);
+      const at = toks.findIndex((_, i) => parts.every((word, j) => toks[i + j]?.norm === word));
+      if (at !== -1) {
         customerOk = true;
-        customerSpan = [toks[i].start, toks[i + 1].end];
-      } else if (wanted.has(one)) {
-        customerOk = true;
-        customerSpan = [toks[i].start, toks[i].end];
+        customerSpan = [toks[at].start, toks[at + parts.length - 1].end];
+        break;
       }
     }
     notes.push(customerOk ? "Customer \"" + e.customer + "\" found in input" : "Customer \"" + e.customer + "\" NOT found in input");

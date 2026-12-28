@@ -1,5 +1,11 @@
 # Munshi
 
+## Phase 1 practice counter
+
+Use [the counter guide](docs/phase-1.md) to try a Hindi or Hinglish transaction, correct an amount and check a balance. Open `/#counter` after starting the app. Practice uses fictional data in a separate local book. The 56 fixed text checks and the Android voice trial measure different things. The shop trials are pending.
+
+## Classic Munshi
+
 **An AI agent that does a kirana shop owner's evening udhaar (credit) hisaab: it turns spoken or typed Hinglish notes into a verified ledger, and drafts polite payment reminders.**
 
 Live demo: https://krrishkumar125.github.io/munshi/ (no login, phone-friendly, offline reload after the production app has cached successfully)
@@ -112,7 +118,7 @@ These are measured behaviours, not bugs hidden by the eval. None of them saves a
 - **Settling a balance.** "Ramesh ka hisaab clear kar do" is answered as a balance question. Use the customer payment form to confirm receipt.
 - **Past-day phrasing.** "Ramesh ne kal 100 jama kiye" now pauses for clarification. Backdating is not supported.
 - **Returns of goods.** "100 ka saman wapas kiya" now prompts a review. There is no dedicated merchandise return transaction. Other phrasing can still be misread.
-- **Partial payments in one sentence.** "100 ka saman liya usme se 40 de diye" has two competing numbers, so Munshi asks which is the amount instead of splitting it.
+- **Partial payments in one sentence.** Classic can split “Gupta Ji ne 600 ka saman liya usme se 250 de diye” into a sale and a receipt for a known account. Review each amount. The practice counter asks for them separately.
 - **Family words.** "Ramesh ke bete ne 300 ka saman liya" is posted to Ramesh's account, since that is how a kirana owner usually keeps it.
 - **Negation and questions** are never saved. They get a question back.
 - The Hinglish and Hindi vocabulary is a fixed list, so uncommon item words or spellings can be missed. A hosted model (server mode) can help there, but its answer is still verified by code.

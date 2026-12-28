@@ -22,7 +22,12 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (event.request.mode === "navigate") url.search = "";
+  // #counter and #classic both load the same HTML shell. Keep the fragment
+  // in the browser and remove it only from the cache lookup.
+  if (event.request.mode === "navigate") {
+    url.search = "";
+    url.hash = "";
+  }
   const key = url.href === scope ? index : url.href;
   if (!assets.has(key)) return;
   event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(key)) || fetch(event.request)));
