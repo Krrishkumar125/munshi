@@ -15,6 +15,10 @@ function guidance(error: Extract<Capture, { error: unknown }>["error"], t: T) {
         "पैसे मिलने की पुष्टि नहीं हुई। नकद या बैंक में जाँचें। अभी कुछ नहीं लिखा।",
       );
     case "prior_balance":
+      return t(
+        "Yeh baaki rakam ho sakti hai. Sirf aaj diye ya mile paise bataayein.",
+        "यह बकाया रकम हो सकती है। सिर्फ़ आज दिए या मिले पैसे बताएँ।",
+      );
     case "question":
       return t(
         "Puraana baaki khaate mein dekhein. Sirf naya len-den likhein.",

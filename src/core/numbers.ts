@@ -117,8 +117,8 @@ export const UNIT_WORDS = table([
 const WEAK_UNITS = new Set(["ek", "do", "saath", "\u0926\u094B", "one"].map(norm));
 
 export const FRACTIONS = table([
-  [1.5, ["dedh", "derh", "\u0921\u0947\u0922\u093C", "\u0921\u0947\u0922"]],
-  [2.5, ["dhai", "dhaai", "\u0922\u093E\u0908"]],
+  [1.5, ["dedh", "derh", "dedhh", "डेढ़", "डेढ", "डेड़", "देढ़", "देढ"]],
+  [2.5, ["dhai", "dhaai", "adhai", "adhaai", "addhai", "ढाई", "अढ़ाई", "अढाई"]],
 ]);
 
 export const PREFIXES = table([

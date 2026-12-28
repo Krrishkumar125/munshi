@@ -100,7 +100,8 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
     const question = reason === "unconfirmed_payment"
       ? "Payment not confirmed. Check the actual receipt before recording it. Nothing saved."
       : reason === "goods_return" ? "This sounds like a return of goods. Check the original sale before recording any money."
-      : reason === "prior_balance" ? "That sounds like an earlier balance. Check the account before adding new credit."
+      : reason === "prior_balance" ? "That could be an outstanding balance. Enter just the new transaction amount."
+      : reason === "invalid_amount" ? "The amount is unclear. Enter the full amount in rupees using digits."
       : "Note too long. Please repeat just one transaction.";
     push(TOOLS.check, "warn", question, [], t());
     return finish({ kind: "clarify", reason, clauseIndex: 0, question, options: [], acceptsAmount: false, acceptsCustomer: false }, "deterministic");

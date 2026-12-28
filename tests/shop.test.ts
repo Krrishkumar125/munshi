@@ -14,6 +14,11 @@ const station = "demo-0",
 
 describe("Dukaan draft and balance lookup", () => {
   it.each([
+    ["सुनीता ने अढ़ाई सौ रुपए जमा कर दिए", sunita, "payment", "250"],
+    ["Sunita ne purana baki 300 jama kiya", sunita, "payment", "300"],
+    ["Ramesh Station ko 2 kilo chini aur 1 tel diya, ₹340 udhaar likh do", station, "udhaar", "340"],
+    ["रमेश स्टेशन को दो किलो चीनी और एक तेल दिया, तीन सौ चालीस रुपए उधार लिख दो", station, "udhaar", "340"],
+    ["Sunita ne 0.50 hazaar diye", sunita, "payment", "500"],
     ["रमेश स्टेशन से डेढ़ सौ मिले", station, "payment", "150"],
     ["Ramesh Station को साढ़े तीन सौ उधार", station, "udhaar", "350"],
     ["रमेश मार्केट ने ढाई सौ दिए", market, "payment", "250"],

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { practiceBook, readNote } from "../frontend/src/counter/model";
+import { capture } from "../src/pilot/capture";
+import { collectionSample } from "../src/pilot/collections";
 
 // A dry run of the prewritten targets. Browser recognition and speakers are outside this test.
 const rows = readFileSync(new URL("../docs/voice-trial.csv", import.meta.url), "utf8")
@@ -29,4 +31,15 @@ it.each(rows)("text only · $phrase", async ({ account, phrase, expected, rupees
   const result = await readNote(book, id, phrase, null);
   if (expected === "hold") expect(result).toHaveProperty("error");
   else expect(result).toEqual({ direction: expected, input: rupees });
+});
+
+// Dukaan starts with no selected customer. Verify the person as well as the
+// amount against the same 60 unmodified prompts used by the practice counter.
+const demo = collectionSample();
+it.each(rows)("Dukaan text only · $phrase", async ({ account, phrase, expected, rupees }) => {
+  const target = demo.accounts.find(a => (a.name + " " + a.label).trim() === account);
+  if (!target) throw new Error("Missing Dukaan account");
+  const draft = await capture(demo, phrase);
+  if (expected === "hold") expect(draft).toHaveProperty("error");
+  else expect(draft).toEqual({ ids: [target.id], kind: expected, value: rupees });
 });
