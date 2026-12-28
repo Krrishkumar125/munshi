@@ -1,0 +1,13 @@
+{
+  "offers": [],
+  "costsPaise": {
+    "tax": null,
+    "paymentFees": null,
+    "speech": null,
+    "hosting": null,
+    "support": null,
+    "otherDirect": null
+  },
+  "acquisitionMinutes": null,
+  "freeSupportMinutes": null
+}

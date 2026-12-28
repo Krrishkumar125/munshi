@@ -88,22 +88,11 @@ export function Rescue({ error, t, verify }: Pick<Props, "t" | "verify"> & { err
   );
 }
 
-export function Statement({ p, a, today }: { p: Props; a: Account; today: string }) {
-  const {
-    t,
-    snap: { book },
-  } = p;
-  const [range, setRange] = useState(7);
-  const [start, setStart] = useState(addDays(today, -6));
-  const [end, setEnd] = useState(today);
+export function ShareText({ p, text, message = false }: { p: Props; text: string; message?: boolean }) {
+  const { t } = p;
   const [status, setStatus] = useState("");
   const [fallback, setFallback] = useState(false);
   const request = useRef(0);
-  const from = range ? addDays(today, 1 - range) : start,
-    to = range ? today : end;
-  const valid = dayValid(from) && dayValid(to) && from <= to && to <= today;
-  const data = valid ? period(book, a.id, from, to) : null;
-  const text = valid ? slip(book, a.id, from, to, t) : "";
   useEffect(
     () => () => {
       request.current++;
@@ -122,7 +111,9 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
     try {
       await navigator.clipboard.writeText(text);
       if (id !== request.current) return;
-      setStatus(t("Parchi copy hui.", "पर्ची कॉपी हुई।"));
+      setStatus(
+        message ? t("Sandesh copy hua.", "संदेश कॉपी हुआ।") : t("Parchi copy hui.", "पर्ची कॉपी हुई।"),
+      );
     } catch {
       if (id !== request.current) return;
       setFallback(true);
@@ -147,6 +138,49 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
     }
   };
   return (
+    <>
+      <div className="actions">
+        <button disabled={p.stale} className="primary" onClick={copy}>
+          <I name="copy" />
+          {t("Copy karein", "कॉपी करें")}
+        </button>
+        {typeof navigator.share === "function" && (
+          <button disabled={p.stale} onClick={share}>
+            <I name="share" />
+            {t("Share menu", "शेयर मेन्यू")}
+          </button>
+        )}
+      </div>
+      {status && <p role="status">{status}</p>}
+      {fallback && (
+        <textarea
+          readOnly
+          aria-label={
+            message ? t("Sandesh ka text", "संदेश का टेक्स्ट") : t("Parchi ka text", "पर्ची का टेक्स्ट")
+          }
+          rows={7}
+          onFocus={(e) => e.currentTarget.select()}
+          value={text}
+        />
+      )}
+    </>
+  );
+}
+
+export function Statement({ p, a, today }: { p: Props; a: Account; today: string }) {
+  const {
+    t,
+    snap: { book },
+  } = p;
+  const [range, setRange] = useState(7);
+  const [start, setStart] = useState(addDays(today, -6));
+  const [end, setEnd] = useState(today);
+  const from = range ? addDays(today, 1 - range) : start,
+    to = range ? today : end;
+  const valid = dayValid(from) && dayValid(to) && from <= to && to <= today;
+  const data = valid ? period(book, a.id, from, to) : null;
+  const text = valid ? slip(book, a.id, from, to, t) : "";
+  return (
     <Sheet p={p} title={t("Hisaab ki parchi", "हिसाब की पर्ची")}>
       <div className="toggle alternatives">
         {[
@@ -158,7 +192,6 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
             key={n}
             aria-pressed={range === n}
             onClick={() => {
-              reset();
               setRange(Number(n));
             }}
           >
@@ -175,7 +208,6 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
               value={start}
               max={today}
               onChange={(e) => {
-                reset();
                 setStart(e.target.value);
               }}
             />
@@ -187,7 +219,6 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
               value={end}
               max={today}
               onChange={(e) => {
-                reset();
                 setEnd(e.target.value);
               }}
             />
@@ -228,28 +259,7 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
               "निजी पहचान और नोट नहीं दिखेंगे। सही व्यक्ति ख़ुद चुनें।",
             )}
           </p>
-          <div className="actions">
-            <button disabled={p.stale} className="primary" onClick={copy}>
-              <I name="copy" />
-              {t("Copy karein", "कॉपी करें")}
-            </button>
-            {typeof navigator.share === "function" && (
-              <button disabled={p.stale} onClick={share}>
-                <I name="share" />
-                {t("Share menu", "शेयर मेन्यू")}
-              </button>
-            )}
-          </div>
-          {status && <p role="status">{status}</p>}
-          {fallback && (
-            <textarea
-              readOnly
-              aria-label={t("Parchi ka text", "पर्ची का टेक्स्ट")}
-              rows={7}
-              onFocus={(e) => e.currentTarget.select()}
-              value={text}
-            />
-          )}
+          <ShareText p={p} key={text} text={text} />
         </>
       ) : (
         <p role="alert" className="warning">

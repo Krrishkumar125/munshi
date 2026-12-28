@@ -13,3 +13,4 @@ test-results/
 playwright-report/
 
 pilot/dist/
+*.private.json

@@ -30,9 +30,13 @@ import {
 } from "./ui";
 import { Entry, Follow, Add } from "./Entry";
 import { Files, Rescue, Statement } from "./Files";
+import { Collections, offerEnabled } from "./Collections";
+import { matches } from "../src/pilot/collections";
 import "./style.css";
+import "./collections.css";
 
 type View = "profile" | "add" | "files" | "note" | "slip" | { kind: Kind; old?: Movement } | null;
+const listRequested = () => offerEnabled && ["#collections", "#collections/account"].includes(location.hash);
 
 function App() {
   const [hi, setHi] = useState(() => {
@@ -48,6 +52,7 @@ function App() {
   const [stale, setStale] = useState(false);
   const [id, select] = useState("");
   const [inside, setInside] = useState(false);
+  const [screen, setScreen] = useState<"home" | "list" | "detail">(() => (listRequested() ? "list" : "home"));
   const [search, setSearch] = useState("");
   const [view, panel] = useState<View>(null);
   const [busy, setBusy] = useState(false);
@@ -63,6 +68,26 @@ function App() {
   const last = useRef<HTMLButtonElement | null>(null);
   const scroll = useRef(0);
   const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // No customer ID enters browser history. Reload and forward navigation
+    // without a selection fall back to a usable list.
+    const normalise = () => {
+      if (offerEnabled && location.hash === "#collections/account")
+        window.history.replaceState(null, "", "#collections");
+    };
+    normalise();
+    const navigate = () => {
+      normalise();
+      setScreen(listRequested() ? "list" : "home");
+      setInside(false);
+      panel(null);
+      if (latest.current) setError(null);
+      setNotice("");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
   useEffect(() => {
     document.documentElement.lang = hi ? "hi" : "hi-Latn";
     try {
@@ -81,7 +106,7 @@ function App() {
           return;
         }
         db.current = store;
-        const initial = await store.load();
+        const initial = await store.load(listRequested());
         latest.current = initial.revision;
         setSnapshot(initial);
         select(initial.book.accounts[0]?.id ?? "");
@@ -99,6 +124,7 @@ function App() {
       setOffline(!navigator.onLine);
     };
     const timer = setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     window.addEventListener("focus", update);
@@ -106,11 +132,18 @@ function App() {
       disposed = true;
       db.current?.close();
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
       window.removeEventListener("focus", update);
     };
   }, []);
+  useEffect(() => {
+    // Expire even an open preview at the next Indian calendar boundary.
+    const next = Date.parse(today + "T00:00:00+05:30") + 86400000;
+    const timer = setTimeout(() => setToday(shopDay()), Math.max(next - Date.now(), 0) + 10);
+    return () => clearTimeout(timer);
+  }, [today]);
   useEffect(() => {
     if (!snapshot || stale) return;
     // A page restored from the browser's history may miss tab notifications.
@@ -157,6 +190,10 @@ function App() {
     }
   };
   const returnList = () => {
+    if (screen === "detail") {
+      window.history.back();
+      return;
+    }
     setInside(false);
     window.scrollTo(0, 0);
     requestAnimationFrame(() => {
@@ -169,7 +206,7 @@ function App() {
       <div className="brand">
         <Logo />
         <span>
-          Munshi<small>{offline ? t("Offline", "ऑफ़लाइन") : t("Pilot", "पायलट")}</small>
+          Munshi<small>{offline ? t("Offline", "ऑफ़लाइन") : t("Demo", "डेमो")}</small>
         </span>
       </div>
       <div className="device">
@@ -248,11 +285,7 @@ function App() {
   const query = keyName(search);
   const visible = book.accounts
     .map((a, i) => ({ a, b: auditData.accounts[i].balance }))
-    .filter(({ a }) =>
-      [a.name, romanOrHindi(a.name)].some((name) =>
-        [a.label, romanOrHindi(a.label)].some((label) => keyName(name + " " + label).includes(query)),
-      ),
-    );
+    .filter(({ a }) => matches(book, a, query));
   const balance = auditData.accounts.find((a) => a.id === id)?.balance ?? 0;
   const rows = history(book, id).reverse();
   const save = async (change: Change, intent: string) => {
@@ -271,6 +304,8 @@ function App() {
         jump(change.id);
       }
       if (change.type === "restore" || change.type === "rollback" || change.type === "erase") {
+        window.history.replaceState(null, "", location.pathname);
+        setScreen("home");
         setSearch("");
         setInside(false);
         setLimit(12);
@@ -288,6 +323,8 @@ function App() {
             " " +
             money(newBalance),
         );
+      } else if (change.type === "activate") {
+        setNotice(t("Demo shuru hua · Koi charge nahi", "डेमो शुरू हुआ · कोई शुल्क नहीं"));
       } else
         setNotice(
           change.type === "follow"
@@ -318,9 +355,8 @@ function App() {
   };
   const showAccount = current && (inside || !search);
   const follow = current?.follow;
-  return (
-    <main className={inside ? "inside" : ""}>
-      {header}
+  const renderLedger = () => {
+    return (
       <div className="workspace">
         <aside className="card directory">
           <div
@@ -328,9 +364,17 @@ function App() {
           >
             <div className="shop" title={book.shop}>
               <I name="shop" n={18} />
-              <span>{book.demo && hi && book.shop === "Sharma Kirana" ? "शर्मा किराना" : book.shop}</span>
+              <span>{t(book.shop, romanOrHindi(book.shop))}</span>
             </div>
-            <div className="tag">{book.demo ? t("Demo", "डेमो") : t("Abhyaas", "अभ्यास")}</div>
+            {offerEnabled ? (
+              <a href="#collections" className="tag weekly-entry">
+                <I name="calendar" n={15} />
+                {t("Vasooli", "वसूली")}
+                <I name="arrow" n={13} />
+              </a>
+            ) : (
+              <div className="tag">{book.demo ? t("Demo", "डेमो") : t("Abhyaas", "अभ्यास")}</div>
+            )}
             <div className="total">
               {t("Kul baaki", "कुल बकाया")}
               <strong>{money(auditData.due)}</strong>
@@ -548,6 +592,36 @@ function App() {
           </section>
         )}
       </div>
+    );
+  };
+  return (
+    <main className={screen === "detail" ? "inside from-list" : inside ? "inside" : ""}>
+      {header}
+      {screen !== "home" && (
+        <>
+          {screen === "list" && (
+            <a className="to-books" href="#">
+              <I name="back" n={18} />
+              {t("Sabhi khaate", "सभी खाते")}
+            </a>
+          )}
+          <Collections
+            key={book.shopId + ":" + today}
+            p={p}
+            today={today}
+            hidden={screen === "detail"}
+            openAccount={(id, edit) => {
+              window.history.pushState(null, "", "#collections/account");
+              setScreen("detail");
+              jump(id);
+              window.scrollTo(0, 0);
+              open(edit ? "note" : null);
+              if (!edit) requestAnimationFrame(() => back.current?.focus({ preventScroll: true }));
+            }}
+          />
+        </>
+      )}
+      {screen !== "list" && renderLedger()}
       <footer>
         <span>
           <I name="lock" n={14} />
