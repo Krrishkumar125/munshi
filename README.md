@@ -1,5 +1,9 @@
 # Munshi
 
+## Phase 2 · Recovery pilot
+
+Run `npm ci` and `npm run pilot`, then open [the separate counter](http://127.0.0.1:4174/). Use fictional data to try corrections, private notes, statement previews and a verified backup restore. [Walkthrough and test evidence](docs/phase-2.md). The public site continues to serve the practice counter and Classic.
+
 ## Phase 1 practice counter
 
 Use [the counter guide](docs/phase-1.md) to try a Hindi or Hinglish transaction, correct an amount and check a balance. Open `/#counter` after starting the app. Practice uses fictional data in a separate local book. The 56 fixed text checks and the Android voice trial measure different things. The shop trials are pending.

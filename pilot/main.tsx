@@ -1,0 +1,548 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  audit,
+  history,
+  shopDay,
+  keyName,
+  opening,
+  LedgerError,
+  type Kind,
+  type T,
+  type Movement,
+} from "../src/pilot/book";
+import { openPilot, type Pilot, type Snapshot, type Change } from "../src/pilot/storage";
+import {
+  Logo,
+  I,
+  Storefront,
+  Person,
+  Avatar,
+  Notice,
+  money,
+  due,
+  direction,
+  stateTitle,
+  date,
+  errorMessage,
+  type Props,
+} from "./ui";
+import { Entry, Follow, Add } from "./Entry";
+import { Files, Statement } from "./Files";
+import "./style.css";
+
+type View = "profile" | "add" | "files" | "note" | "slip" | { kind: Kind; old?: Movement } | null;
+
+// Optional Hindi search/display equivalents for the fictional seed only.
+const samples = new Map([
+  ["Ramesh", "रमेश"],
+  ["Station", "स्टेशन"],
+  ["Market", "मार्केट"],
+  ["Sunita", "सुनीता"],
+  ["Priya", "प्रिया"],
+  ["Gupta Ji", "गुप्ता जी"],
+  ["Mohan", "मोहन"],
+  ["Vikram", "विक्रम"],
+  ["Sharma Store", "शर्मा स्टोर"],
+]);
+function App() {
+  const [hi, setHi] = useState(() => {
+    try {
+      return localStorage.getItem("language") === "hi";
+    } catch {
+      return false;
+    }
+  });
+  const t: T = (r, h) => (hi ? h : r);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [error, setError] = useState<unknown>(null);
+  const [stale, setStale] = useState(false);
+  const [id, select] = useState("");
+  const [inside, setInside] = useState(false);
+  const [search, setSearch] = useState("");
+  const [view, panel] = useState<View>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [cached, setCached] = useState(false);
+  const [today, setToday] = useState(shopDay());
+  const [limit, setLimit] = useState(12);
+  const db = useRef<Pilot>();
+  const saving = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const last = useRef<HTMLButtonElement | null>(null);
+  const scroll = useRef(0);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    document.documentElement.lang = hi ? "hi" : "hi-Latn";
+    try {
+      localStorage.setItem("language", hi ? "hi" : "roman");
+    } catch {
+      /* language remains in memory */
+    }
+  }, [hi]);
+  useEffect(() => {
+    let disposed = false;
+    const connect = async () => {
+      try {
+        const store = await openPilot(() => setStale(true));
+        if (disposed) {
+          store.close();
+          return;
+        }
+        db.current = store;
+        const initial = await store.load();
+        setSnapshot(initial);
+        select(initial.book.accounts[0]?.id ?? "");
+      } catch (e) {
+        setError(e);
+      }
+    };
+    void connect();
+    if ("serviceWorker" in navigator)
+      void navigator.serviceWorker.ready.then(() => {
+        if (!disposed) setCached(true);
+      });
+    const update = () => {
+      setToday(shopDay());
+      setOffline(!navigator.onLine);
+    };
+    const timer = setInterval(update, 30000);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    window.addEventListener("focus", update);
+    return () => {
+      disposed = true;
+      db.current?.close();
+      clearInterval(timer);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 2900);
+    return () => clearTimeout(timer);
+  }, [notice, snapshot]);
+  const toast = notice && !stale && (
+    <div role="status" className="toast">
+      <I name="check" />
+      {notice}
+    </div>
+  );
+  const open = (v: View) => {
+    panel(v);
+    setError(null);
+    setNotice("");
+  };
+  const jump = (next: string, el?: HTMLButtonElement) => {
+    last.current = el ?? null;
+    scroll.current = list.current?.scrollTop ?? 0;
+    select(next);
+    setInside(true);
+    setLimit(12);
+    setNotice("");
+    if (matchMedia("(max-width:760px)").matches) {
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => back.current?.focus({ preventScroll: true }));
+    }
+  };
+  const returnList = () => {
+    setInside(false);
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      if (list.current) list.current.scrollTop = scroll.current;
+      last.current?.focus({ preventScroll: true });
+    });
+  };
+  const header = (
+    <header className="mast">
+      <div className="brand">
+        <Logo />
+        <span>
+          Munshi<small>{offline ? t("Offline", "ऑफ़लाइन") : t("Pilot", "पायलट")}</small>
+        </span>
+      </div>
+      <div className="device">
+        <I name="safe" n={17} />
+        {offline ? t("Offline", "ऑफ़लाइन") : t("Isi device par", "इसी डिवाइस पर")}
+      </div>
+      <div className="toggle lang">
+        <button aria-pressed={!hi} onClick={() => setHi(false)}>
+          Hinglish
+        </button>
+        <button aria-pressed={hi} onClick={() => setHi(true)}>
+          हिन्दी
+        </button>
+      </div>
+      <button
+        className="backup"
+        aria-label={t("Bahi aur backup", "बही और बैकअप")}
+        disabled={!snapshot || stale}
+        onClick={() => open("files")}
+      >
+        <I name="database" n={18} />
+        <span>{t("Backup", "बैकअप")}</span>
+      </button>
+    </header>
+  );
+  if (!snapshot)
+    return (
+      <main>
+        {header}
+        <section className="card blank">
+          {error ? (
+            <>
+              <p role="alert">{errorMessage(error, t)}</p>
+              <p className="hint">
+                {t(
+                  "Data saaf na karein. Zaroorat par doosre browser mein apni backup file jaanchein.",
+                  "डेटा साफ़ न करें। ज़रूरत पर दूसरे ब्राउज़र में अपनी बैकअप फ़ाइल जाँचें।",
+                )}
+              </p>
+              <button onClick={() => location.reload()}>{t("Dobara kholen", "दोबारा खोलें")}</button>
+            </>
+          ) : (
+            <p role="status">{t("Bahi khul rahi hai…", "बही खुल रही है…")}</p>
+          )}
+        </section>
+      </main>
+    );
+  const snap = snapshot;
+  const book = snap.book;
+  const auditData = audit(book);
+  const current = book.accounts.find((a) => a.id === id);
+  const romanOrHindi = (s: string) => (book.demo ? (samples.get(s) ?? s) : s);
+  const display = (a: (typeof book.accounts)[number]) =>
+    hi && book.demo ? { ...a, name: romanOrHindi(a.name), label: romanOrHindi(a.label) } : a;
+  const visible = book.accounts
+    .map((a, i) => ({ a, b: auditData.accounts[i].balance }))
+    .filter(({ a }) =>
+      [a.name + " " + a.label, romanOrHindi(a.name) + " " + romanOrHindi(a.label)].some((s) =>
+        keyName(s).includes(keyName(search)),
+      ),
+    );
+  const balance = auditData.accounts.find((a) => a.id === id)?.balance ?? 0;
+  const rows = history(book, id).reverse();
+  const save = async (change: Change, intent: string) => {
+    if (stale || saving.current || !db.current) return;
+    saving.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await db.current.commit({ change, expected: snap.revision, intent });
+      setSnapshot(result);
+      setToday(shopDay());
+      panel(null);
+      if (change.type === "create" || change.type === "profile") {
+        setSearch("");
+        jump(change.id);
+      }
+      if (change.type === "restore" || change.type === "rollback" || change.type === "erase") {
+        setSearch("");
+        setInside(false);
+        setLimit(12);
+        select(result.book.accounts[0]?.id ?? "");
+        if (list.current) list.current.scrollTop = 0;
+      }
+      if (change.type === "post" || change.type === "correct") {
+        const newBalance = audit(result.book).accounts.find((a) => a.id === change.id)!.balance;
+        setNotice(
+          (change.type === "post"
+            ? t("Entry save hui", "एंट्री सेव हुई")
+            : t("Sudhaar save hua", "सुधार सेव हुआ")) +
+            " · " +
+            due(newBalance, t) +
+            " " +
+            money(newBalance),
+        );
+      } else
+        setNotice(
+          change.type === "follow"
+            ? t("Note badla · rakam wahi hai", "नोट बदला · रकम वही है")
+            : t("Bahi update hui", "बही अपडेट हुई"),
+        );
+    } catch (e) {
+      setError(e);
+      if (e instanceof LedgerError && ["stale", "duplicate"].includes(e.message)) setStale(true);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+  const p: Props = {
+    snap,
+    t,
+    busy,
+    stale,
+    save,
+    close: () => open(null),
+    error: stale ? errorMessage(new LedgerError("stale"), t) : error ? errorMessage(error, t) : "",
+  };
+  const showAccount = current && (inside || !search);
+  const follow = current?.follow;
+  return (
+    <main className={inside ? "inside" : ""}>
+      {header}
+      {stale && !view && <Notice {...p} />}
+      <div className="workspace">
+        <aside className="card directory">
+          <div className="hero">
+            <div className="shop">
+              <I name="shop" n={18} />
+              {book.demo && hi && book.shop === "Sharma Kirana" ? "शर्मा किराना" : book.shop}
+            </div>
+            <div className="tag">{book.demo ? t("Demo", "डेमो") : t("Abhyaas", "अभ्यास")}</div>
+            <div className="total">
+              {t("Kul baaki", "कुल बकाया")}
+              <strong>{money(auditData.due)}</strong>
+            </div>
+            <div className="advance">
+              {t("Advance", "अग्रिम जमा")}
+              <b>{money(auditData.advance)}</b>
+            </div>
+            <Storefront />
+          </div>
+          <div className="directory-top">
+            <div className="between">
+              <h2>
+                {t("Graahak", "ग्राहक")} <small>{book.accounts.length}</small>
+              </h2>
+              <button className="link" disabled={stale} onClick={() => open("add")}>
+                <I name="add" n={17} />
+                {t("Naya khata", "नया खाता")}
+              </button>
+            </div>
+            <div className="search">
+              <I name="search" n={19} />
+              <input
+                type="search"
+                autoComplete="off"
+                aria-label={t("Graahak khojein", "ग्राहक खोजें")}
+                placeholder={t("Naam ya pehchaan khojein", "नाम या पहचान खोजें")}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setInside(false);
+                  if (list.current) list.current.scrollTop = 0;
+                }}
+              />
+            </div>
+          </div>
+          <div className="people" ref={list}>
+            {visible.map(({ a, b }) => (
+              <button
+                className="row"
+                aria-current={(showAccount && a.id === id) || undefined}
+                key={a.id}
+                onClick={(e) => jump(a.id, e.currentTarget)}
+              >
+                <Avatar a={a} />
+                <Person a={display(a)} />
+                {a.follow && <I name="flag" n={15} />}
+                <div className={"amount" + (b < 0 ? " green" : "")}>
+                  <b>{money(b)}</b>
+                  <small>{due(b, t)}</small>
+                </div>
+                <I name="arrow" n={14} />
+              </button>
+            ))}
+            {!visible.length && (
+              <div className="empty">
+                <I name="people" n={30} />
+                <p>
+                  {search
+                    ? t("Naam nahi mila", "नाम नहीं मिला")
+                    : t("Pehla khata banaayein", "पहला खाता बनाएँ")}
+                </p>
+                <button onClick={() => open("add")} disabled={stale}>
+                  <I name="add" />
+                  {t("Khata kholen", "खाता खोलें")}
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+        {showAccount ? (
+          <section className="card detail">
+            <div className="account">
+              <button ref={back} className="icon back" aria-label={t("Vaapas", "वापस")} onClick={returnList}>
+                <I name="back" />
+              </button>
+              <Avatar a={current} />
+              <button
+                className="profile"
+                title={t("Naam aur pehchaan", "नाम और पहचान")}
+                disabled={stale || !current.active}
+                onClick={() => open("profile")}
+              >
+                <Person a={display(current)} />
+                <I name="edit" n={15} />
+              </button>
+              <button className="paper" onClick={() => open("slip")} disabled={stale}>
+                <I name="slip" n={18} />
+                {t("Parchi", "पर्ची")}
+              </button>
+            </div>
+            <div className="focus">
+              <div className="bill">
+                <span>
+                  {balance > 0
+                    ? t("Aapko lene hain", "आपको लेने हैं")
+                    : balance < 0
+                      ? t("Graahak ka advance", "ग्राहक का अग्रिम जमा")
+                      : t("Hisaab saaf", "हिसाब साफ़")}
+                </span>
+                <h1>{money(balance)}</h1>
+              </div>
+              <div className="actions">
+                <button
+                  className="credit"
+                  disabled={stale || !current.active}
+                  onClick={() => open({ kind: "udhaar" })}
+                >
+                  <I name="credit" n={22} />
+                  {direction("udhaar", t)}
+                </button>
+                <button
+                  className="paid"
+                  disabled={stale || !current.active}
+                  onClick={() => open({ kind: "payment" })}
+                >
+                  <I name="paid" n={22} />
+                  {direction("payment", t)}
+                </button>
+              </div>
+            </div>
+            <button
+              className={"private" + (follow ? " flagged" : "")}
+              disabled={stale}
+              onClick={() => open("note")}
+            >
+              <I name={follow ? "flag" : "note"} n={19} />
+              <span>
+                {follow
+                  ? stateTitle(follow.state, t) + (follow.date ? " · " + date(follow.date, t, true) : "")
+                  : t("Vaada ya niji note likhein", "वादा या निजी नोट लिखें")}
+              </span>
+              <I name="lock" n={15} />
+              <I name="arrow" n={15} />
+            </button>
+            <div className="movement-title between">
+              <h2>{t("Len-den", "लेनदेन")}</h2>
+              <span>{t("Har entry ke baad", "हर एंट्री के बाद")}</span>
+            </div>
+            <div className="movements">
+              {rows.slice(0, limit).map(({ event: e, earlier, delta, balance: b }) => {
+                const kind = e.kind as Kind;
+                const prev = earlier.at(-1);
+                return (
+                  <div key={e.id} className="movement">
+                    <div className={"symbol " + (opening(kind) ? "carry" : delta > 0 ? "out" : "in")}>
+                      <I name={opening(kind) ? "cash" : delta > 0 ? "credit" : "paid"} n={19} />
+                    </div>
+                    <div className="caption">
+                      <b>{direction(kind, t)}</b>
+                      <small>{e.day === today ? t("Aaj", "आज") : date(e.day, t, true)}</small>
+                      {prev && (
+                        <details>
+                          <summary>
+                            {t("Sudhaara", "सुधारा")} · {t("pehle", "पहले")} {money(prev.amount)}
+                          </summary>
+                          {earlier.map((m) => (
+                            <small key={m.id}>
+                              <s>
+                                {direction(m.kind as Kind, t)} {money(m.amount)}
+                              </s>
+                            </small>
+                          ))}
+                          <small>
+                            {t("Badlaav", "बदलाव")} · {date(shopDay(new Date(e.recorded)), t, true)}
+                          </small>
+                        </details>
+                      )}
+                    </div>
+                    <div className="amount">
+                      <b className={delta < 0 ? "green" : opening(kind) ? "" : "orange"}>
+                        {delta > 0 ? "+" : "−"}
+                        {money(delta)}
+                      </b>
+                      <small>
+                        {due(b, t)} {money(b)}
+                      </small>
+                    </div>
+                    <button
+                      className="icon edit"
+                      disabled={stale || !current.active}
+                      aria-label={
+                        t("Sudhaarein", "सुधारें") + " " + direction(kind, t) + " " + money(e.amount)
+                      }
+                      onClick={() => open({ kind, old: e })}
+                    >
+                      <I name="edit" n={16} />
+                    </button>
+                  </div>
+                );
+              })}
+              {!rows.length && (
+                <div className="empty">
+                  <I name="slip" n={32} />
+                  <p>{t("Abhi koi len-den nahi hai.", "अभी कोई लेनदेन नहीं है।")}</p>
+                </div>
+              )}
+              {limit < rows.length && (
+                <button className="ghost" onClick={() => setLimit((n) => n + 20)}>
+                  {t("Purani entries", "पुरानी एंट्री")}
+                </button>
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="card detail blank">
+            <I name="people" n={44} />
+            <h2>{t("Khata chunein", "खाता चुनें")}</h2>
+            <p>
+              {t(
+                "Pehchaan jaanch kar graahak chunein ya naya khata kholen.",
+                "पहचान जाँचकर ग्राहक चुनें या नया खाता खोलें।",
+              )}
+            </p>
+          </section>
+        )}
+      </div>
+      <footer>
+        <span>
+          <I name="lock" n={14} />
+          {t("Pilot · Sirf kalpanik hisaab rakhein", "पायलट · सिर्फ़ काल्पनिक हिसाब रखें")}
+        </span>
+        <span>
+          {!cached
+            ? t("Offline copy taiyaar nahi", "ऑफ़लाइन कॉपी तैयार नहीं")
+            : t("Offline bhi chalega", "ऑफ़लाइन भी चलेगा")}
+        </span>
+      </footer>
+      {toast}
+      {view === "add" && <Add p={p} initial={search} />}
+      {current && view === "profile" && <Add p={p} initial={current.name} existing={current} />}
+      {view === "files" && <Files p={p} />}
+      {current && view === "note" && <Follow p={p} a={display(current)} />}
+      {current && view === "slip" && <Statement p={p} a={current} today={today} />}
+      {current && view && typeof view === "object" && (
+        <Entry p={p} a={display(current)} initial={view.kind} balance={balance} old={view.old} />
+      )}
+    </main>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+if (
+  window.top !== window ||
+  location.origin !== "http://127.0.0.1:4174" ||
+  (location.pathname !== "/" && location.pathname !== "/index.html")
+) {
+  root.render(<p role="alert">Open the separate Munshi pilot at http://127.0.0.1:4174/</p>);
+} else {
+  root.render(<App />);
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("./sw.js").catch(() => console.warn("Offline shell unavailable"));
+}

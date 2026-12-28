@@ -24,6 +24,7 @@
     "src",
     "server",
     "frontend/src",
+    "pilot",
     "frontend/vite.config.ts",
     "tests",
     "scripts",
@@ -31,6 +32,7 @@
   ],
   "exclude": [
     "server/dist",
-    "frontend/dist"
+    "frontend/dist",
+    "pilot/dist"
   ]
 }

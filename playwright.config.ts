@@ -11,8 +11,14 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
-  webServer: {
-    command: "npx vite preview --config frontend/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort",
-    url: "http://127.0.0.1:4173",
-  },
+  webServer: [
+    {
+      command: "npx vite preview --config frontend/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort",
+      url: "http://127.0.0.1:4173",
+    },
+    {
+      command: "npx vite preview --config pilot/vite.config.ts",
+      url: "http://127.0.0.1:4174",
+    },
+  ],
 });
