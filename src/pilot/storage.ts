@@ -14,11 +14,58 @@ export type Snapshot = { revision: number; book: Book; prior?: Book };
 export type Change = Action | { type: "restore"; book: Book } | { type: "rollback" } | { type: "erase" };
 export type Commit = { expected: number; intent: string; change: Change };
 export const database = "munshi-shop-pilot";
+// A broken slot must never overwrite, or prevent export of, its healthy sibling.
+// Keep the original record untouched until the owner has checked the rescue file.
+export class Recovery extends LedgerError {
+  constructor(
+    readonly revision: number,
+    readonly slot: "book" | "prior",
+    readonly intact: Book,
+  ) {
+    super("recovery");
+  }
+}
 function validSnapshot(s: Snapshot) {
   requireValue(s && Number.isSafeInteger(s.revision) && s.revision > 0, "invalid");
   validate(s.book);
   if (s.prior !== undefined) validate(s.prior);
   return s;
+}
+function loadSnapshot(s: Snapshot) {
+  try {
+    return validSnapshot(s);
+  } catch (error) {
+    if (!s || !Number.isSafeInteger(s.revision)) throw error;
+    for (const slot of ["book", "prior"] as const) {
+      const copy = s[slot];
+      if (!copy) continue;
+      try {
+        validate(copy);
+      } catch {
+        continue;
+      }
+      throw new Recovery(s.revision, slot, copy);
+    }
+    throw error;
+  }
+}
+
+// Check a displayed copy before letting text or a file leave the tab. This is
+// read-only even when the active record is missing. Never seed demo data here.
+function check(db: IDBDatabase, revision: number, book: Book, slot: "book" | "prior" = "book") {
+  return new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction("books", "readonly");
+    const read = tx.objectStore("books").get("active");
+    tx.onabort = () => reject(tx.error);
+    tx.oncomplete = () => {
+      const value: Snapshot | undefined = read.result;
+      try {
+        resolve(value?.revision === revision && JSON.stringify(value[slot]) === JSON.stringify(book));
+      } catch {
+        resolve(false);
+      }
+    };
+  });
 }
 function compute(current: Snapshot, cmd: Commit): Snapshot {
   const { change, expected, intent } = cmd;
@@ -27,6 +74,7 @@ function compute(current: Snapshot, cmd: Commit): Snapshot {
   const revision = expected + 1;
   switch (change.type) {
     case "restore":
+      requireValue(JSON.stringify(change.book) !== JSON.stringify(current.book), "unchanged");
       return { revision, book: validate(change.book), prior: current.book };
     case "rollback":
       requireValue(current.prior, "missing");
@@ -60,11 +108,16 @@ function transaction(db: IDBDatabase, cmd?: Commit): Promise<Snapshot> {
     read.onsuccess = () => {
       try {
         if (!cmd && read.result !== undefined) {
-          next = validSnapshot(read.result);
+          next = loadSnapshot(read.result);
           return;
         }
-        if (!cmd) next = { revision: 1, book: demoBook() };
-        else {
+        if (!cmd) {
+          const count = intents.count();
+          count.onsuccess = () => {
+            if (count.result) fail(new LedgerError("missing"));
+          };
+          next = { revision: 1, book: demoBook() };
+        } else {
           requireValue(read.result, "stale");
           next = compute(validSnapshot(read.result), cmd);
           if (cmd.change.type === "erase") intents.clear();
@@ -97,6 +150,7 @@ function transaction(db: IDBDatabase, cmd?: Commit): Promise<Snapshot> {
 export function openPilot(onChange: () => void) {
   return new Promise<{
     load: () => Promise<Snapshot>;
+    check: (revision: number, book: Book, slot?: "book" | "prior") => Promise<boolean>;
     commit: (cmd: Commit) => Promise<Snapshot>;
     close: () => void;
   }>((resolve, reject) => {
@@ -122,7 +176,12 @@ export function openPilot(onChange: () => void) {
         db.close();
         return;
       }
-      const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(database) : null;
+      let channel: BroadcastChannel | undefined;
+      try {
+        if (typeof BroadcastChannel === "function") channel = new BroadcastChannel(database);
+      } catch {
+        // Some embedded browsers expose the constructor but block its use.
+      }
       if (channel) channel.onmessage = onChange;
       const close = () => {
         channel?.close();
@@ -135,6 +194,7 @@ export function openPilot(onChange: () => void) {
       db.onclose = () => onChange();
       resolve({
         load: () => transaction(db),
+        check: (revision, book, slot) => check(db, revision, book, slot),
         commit: async (cmd) => {
           const result = await transaction(db, cmd);
           try {

@@ -3,6 +3,9 @@ import { makeId } from "../src/core/ledger";
 import { parseAmount } from "../src/core/accounts";
 import { normalizeDigits } from "../src/core/numbers";
 import {
+  conflictingAccount,
+  dayValid,
+  keyName,
   opening,
   repeated,
   signed,
@@ -20,7 +23,7 @@ function Amount({ value, change, t }: { value: string; change: (n: string) => vo
   const replacing = useRef(!!value);
   function key(k: string) {
     const all = ref.current?.selectionStart === 0 && ref.current?.selectionEnd === value.length;
-    const old = all || replacing.current ? "" : value;
+    const old = all || (replacing.current && k !== "del") ? "" : value;
     replacing.current = false;
     if (k === "del") change(old.slice(0, -1));
     else if (!old && k === ".") change("0.");
@@ -248,10 +251,13 @@ export function Add({ p, initial, existing }: { p: Props; initial: string; exist
   const [value, setValue] = useState("");
   const [review, setReview] = useState("");
   const [id] = useState(() => existing?.id ?? makeId("person"));
-  const amount = value === "" || value === "0" ? 0 : parseAmount(value);
+  const amount = !value.trim() || /^0{1,7}(?:\.0{1,2})?$/.test(value.trim()) ? 0 : parseAmount(value);
   const balance = signed(kind, amount ?? 0);
+  const conflict = conflictingAccount(p.snap.book, id, name, label);
   const ready =
-    name.trim() &&
+    keyName(name) &&
+    (!label.trim() || keyName(label)) &&
+    !conflict &&
     amount !== null &&
     (!existing || existing.name !== name.trim() || existing.label !== label.trim());
   return (
@@ -287,6 +293,27 @@ export function Add({ p, initial, existing }: { p: Props; initial: string; exist
               onChange={(e) => setLabel(e.target.value)}
             />
           </label>
+          {conflict && (
+            <p className="warning" role="alert">
+              {!conflict.label
+                ? t(
+                    "Pehle is naam ke purane khaate mein niji pehchaan jodein. Phir naya khata kholen.",
+                    "पहले इस नाम के पुराने खाते में निजी पहचान जोड़ें। फिर नया खाता खोलें।",
+                  )
+                : t(
+                    "Is naam ka khata pehle se hai. Alag niji pehchaan likhein.",
+                    "इस नाम का खाता पहले से है। अलग निजी पहचान लिखें।",
+                  )}
+            </p>
+          )}
+          {/\p{N}/u.test(name) && (
+            <p className="hint">
+              {t(
+                "Ank waale naam ki jagah parchi par “Graahak” dikhega.",
+                "अंक वाले नाम की जगह पर्ची पर “ग्राहक” दिखेगा।",
+              )}
+            </p>
+          )}
           {!existing && (
             <>
               <label>
@@ -362,6 +389,11 @@ export function Follow({ p, a }: { p: Props; a: Account }) {
   const [token] = useState(() => makeId("note"));
   const [state, setState] = useState<FollowUp["state"]>(a.follow?.state ?? "promise");
   const [day, setDay] = useState(a.follow?.date ?? "");
+  const [invalidInput, setInvalidInput] = useState(false);
+  const today = shopDay();
+  const invalidDay =
+    state === "promise" &&
+    (invalidInput || (day !== "" && (!dayValid(day) || (day < today && day !== a.follow?.date))));
   const [note, setNote] = useState(a.follow?.note ?? "");
   const opt: FollowUp["state"][] = ["promise", "dispute", "paused", "note"];
   return (
@@ -380,9 +412,18 @@ export function Follow({ p, a }: { p: Props; a: Account }) {
           <input
             type="date"
             value={day}
-            min={a.follow?.date ?? shopDay()}
-            onChange={(e) => setDay(e.target.value)}
+            min={a.follow?.date && a.follow.date < today ? a.follow.date : today}
+            onChange={(e) => {
+              setInvalidInput(e.target.validity.badInput);
+              setDay(e.target.value);
+            }}
+            aria-invalid={invalidDay}
           />
+          {invalidDay && (
+            <small className="bad" role="alert">
+              {t("Aaj ya aage ki tareekh chunein.", "आज या आगे की तारीख़ चुनें।")}
+            </small>
+          )}
         </label>
       )}
       <label>
@@ -396,7 +437,7 @@ export function Follow({ p, a }: { p: Props; a: Account }) {
         )}
       </p>
       <button
-        disabled={p.busy || p.stale || (state === "note" && !note.trim())}
+        disabled={p.busy || p.stale || invalidDay || (state === "note" && !keyName(note))}
         className="primary"
         onClick={() =>
           p.save(

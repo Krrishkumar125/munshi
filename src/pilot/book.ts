@@ -51,7 +51,7 @@ export function requireValue(test: unknown, code = "invalid"): asserts test {
 }
 export function dayValid(s: string) {
   return (
-    /^\d{4}-\d\d-\d\d$/.test(s) &&
+    /^[1-9]\d{3}-\d\d-\d\d$/.test(s) &&
     Number.isFinite(Date.parse(s)) &&
     new Date(s).toISOString().slice(0, 10) === s
   );
@@ -60,7 +60,7 @@ export function instant(s: unknown): s is string {
   return (
     typeof s === "string" &&
     dayValid(s.slice(0, 10)) &&
-    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(s) &&
+    /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(s) &&
     Number.isFinite(Date.parse(s))
   );
 }
@@ -82,7 +82,43 @@ export function addDays(day: string, n: number) {
 export const opening = (kind: Movement["kind"]) => kind === "openingDue" || kind === "openingAdvance";
 export const signed = (kind: Kind, amount: number) =>
   kind === "openingAdvance" || kind === "payment" ? -amount : amount;
-export const keyName = (s: string) => s.normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ");
+// Preserve the owner's spelling for display. Invisible formatting characters
+// must not distinguish two accounts or turn a blank label into an identity.
+export const keyName = (s: string) =>
+  s
+    .replace(/\p{Cf}/gu, "")
+    .normalize("NFC")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+// Optional Hindi search/display equivalents for the fictional seed only.
+const samples = new Map([
+  ["Ramesh", "रमेश"],
+  ["Station", "स्टेशन"],
+  ["Market", "मार्केट"],
+  ["Sunita", "सुनीता"],
+  ["Priya", "प्रिया"],
+  ["Gupta Ji", "गुप्ता जी"],
+  ["Mohan", "मोहन"],
+  ["Vikram", "विक्रम"],
+  ["Sharma Store", "शर्मा स्टोर"],
+]);
+
+export function sampleHindi(book: Book, value: string) {
+  return book.demo ? (samples.get(value) ?? value) : value;
+}
+export function conflictingAccount(book: Book, id: string, name: string, label: string) {
+  // In the demo, two distinct spellings can become identical after switching to Hindi.
+  const same = (a: string, b: string) =>
+    keyName(a) === keyName(b) ||
+    (book.demo && keyName(sampleHindi(book, a)) === keyName(sampleHindi(book, b)));
+  return book.accounts.find(
+    (a) =>
+      a.id !== id &&
+      same(a.name, name.trim()) &&
+      (!keyName(a.label) || !keyName(label) || same(a.label, label.trim())),
+  );
+}
 export function emptyBook(shop: string): Book {
   return { version: 2, shopId: makeId("shop"), shop: shop.trim(), demo: false, accounts: [], events: [] };
 }
@@ -109,7 +145,8 @@ export function history(book: Book, id: string) {
     .sort(
       (a, b) =>
         a.event.day.localeCompare(b.event.day) ||
-        Number(opening(b.event.kind)) - Number(opening(a.event.kind)),
+        Number(opening(b.event.kind)) - Number(opening(a.event.kind)) ||
+        Date.parse((a.earlier[0] ?? a.event).recorded) - Date.parse((b.earlier[0] ?? b.event).recorded),
     )
     .map((row) => {
       const delta = signed(row.event.kind as Kind, row.event.amount);
@@ -178,7 +215,7 @@ export function repeated(book: Book, id: string, kind: Kind, amount: number, now
     ({ event }) =>
       event.kind === kind &&
       event.amount === amount &&
-      Math.abs(now.getTime() - Date.parse(event.recorded)) < 300000,
+      Math.abs(now.getTime() - Date.parse(event.recorded)) <= 300000,
   );
 }
 export function apply(book: Book, action: Action, intent: string, now: Date): Book {
@@ -191,13 +228,9 @@ export function apply(book: Book, action: Action, intent: string, now: Date): Bo
       label = action.label.trim();
     requireValue(
       (action.type === "create") === (index === -1) &&
-        name &&
-        !book.accounts.some(
-          (a) =>
-            a.id !== id &&
-            keyName(a.name) === keyName(name) &&
-            (!a.label || !label || keyName(a.label) === keyName(label)),
-        ),
+        keyName(name) &&
+        (!label || keyName(label)) &&
+        !conflictingAccount(book, id, name, label),
       "name",
     );
   }

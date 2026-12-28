@@ -43,6 +43,9 @@ main {max-width:1192px;margin:auto;padding:0 30px 18px}
 .hero {flex:none;background:repeating-radial-gradient(ellipse at 100% 110%,transparent 0 23px,#fff1 24px,transparent 25px),#104f44;color:white;position:relative;isolation:isolate;padding:21px 23px;overflow:hidden}
 .k-art {position:absolute;bottom:4px;right:0;width:44%;max-width:176px;z-index:-1}
 .shop {gap:7px;font-weight:650;margin-right:70px;overflow-wrap:anywhere}
+.shop span {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wide-total .k-art {opacity:.14}
+.wide-total .total strong {width:100%;font-size:clamp(26px,7.8vw,32px);letter-spacing:-.04em}
 .tag {position:absolute;right:18px;top:18px;font-weight:650;font-size:12px;padding:4px 10px;background:#fff1cc;color:#714818;border-radius:16px}
 .total {font-size:14px;color:#d0e7da;margin:18px 0 7px}
 .total strong {color:white;display:block;font-size:clamp(34px,3.2vw,41px);letter-spacing:-.05em;overflow-wrap:anywhere;width:70%;text-shadow:0 1px 4px #104f44}
@@ -66,7 +69,7 @@ main {max-width:1192px;margin:auto;padding:0 30px 18px}
 .tone4 {background:#dfeafb;color:#345b90}
 .who {text-align:left;overflow-wrap:anywhere;font-size:16px}
 .who span {color:var(--muted);gap:4px;font-size:13px;margin-top:3px;font-weight:500}
-.amount {margin-left:auto;text-align:right;white-space:nowrap;font-size:16px;flex:none}
+.amount {margin-left:auto;text-align:right;font-size:16px;flex:none;max-width:52%;overflow-wrap:anywhere}
 .amount small,.caption small {font-weight:450;margin-top:2px}
 .green {color:var(--green)}
 .orange,.bad {color:var(--rust)}
@@ -101,6 +104,8 @@ main {max-width:1192px;margin:auto;padding:0 30px 18px}
 .edit {color:#526e67;background:#f9faf7;border-color:#e5eae3;width:42px;min-height:42px}
 summary {font-size:13px;color:#8e4b1c;margin-top:4px;cursor:pointer;font-weight:600}
 .empty,.blank {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center;color:var(--muted);padding:27px}
+.rescue {max-width:420px;overflow-wrap:anywhere}
+.rescue h3 {margin:20px auto 5px}
 footer {padding:17px 4px 0}
 footer span {gap:5px}
 .toast {position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:92vw;z-index:2;color:white;background:#104f44;border-radius:14px;gap:8px;padding:13px 20px;box-shadow:0 6px 22px #143b3340;pointer-events:none}
@@ -170,11 +175,13 @@ dialog .actions button {margin:0;white-space:normal;padding-inline:8px}
  .lang button {padding-inline:7px}
  .workspace {display:block}
  .card {border-radius:20px}
- .directory {height:calc(100dvh - 127px);min-height:450px;position:static}
+ .directory {height:calc(100dvh - 127px);min-height:490px;position:static}
+ .people .empty {padding:12px;gap:7px}
  .hero {padding:18px}
  .k-art {width:43%}
  .total {margin-top:12px}
  .total strong {font-size:36px}
+ .wide-total .total strong {font-size:clamp(26px,8.2vw,34px)}
  .directory-top {padding:9px 14px 7px}
  .search {margin-top:4px}
  .row {padding:10px 8px;gap:10px;min-height:68px}
@@ -210,6 +217,10 @@ dialog .actions button {margin:0;white-space:normal;padding-inline:8px}
  .backup {width:57px;font-size:13px}
  .row {gap:6px}
  .detail {padding-inline:11px}
+ .bill h1 {font-size:34px}
+ .movement .amount {max-width:49%}
+ .hero {padding:15px}
+ .toast {bottom:max(8px,env(safe-area-inset-bottom));padding:9px 14px;font-size:14px}
  .actions button {font-size:14px;gap:4px;padding:6px 3px}
  .movement {gap:7px}
  .amount,.caption {font-size:14px}

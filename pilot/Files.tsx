@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { makeId } from "../src/core/ledger";
 import {
   audit,
@@ -13,7 +13,80 @@ import {
   type Book,
 } from "../src/pilot/book";
 import { backup, stage, maxBytes } from "../src/pilot/backup";
+import type { Recovery } from "../src/pilot/storage";
 import { I, Sheet, money, due, errorMessage, type Props } from "./ui";
+
+async function downloadBook(book: Book, verify: Props["verify"]) {
+  const contents = await backup(book);
+  if (!(await verify())) return false;
+  const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "munshi-" + shopDay() + "-v2.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return true;
+}
+
+export function Rescue({ error, t, verify }: Pick<Props, "t" | "verify"> & { error: Recovery }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const { intact, slot } = error;
+  const totals = audit(intact);
+  async function rescue() {
+    setBusy(true);
+    try {
+      if (await downloadBook(intact, verify))
+        setMessage(
+          t(
+            "Downloads mein file jaanchein. Doosre browser mein restore karke milaan karein.",
+            "डाउनलोड में फ़ाइल जाँचें। दूसरे ब्राउज़र में रीस्टोर करके मिलान करें।",
+          ),
+        );
+    } catch (e) {
+      setMessage(errorMessage(e, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="rescue">
+      <h2>{t("Bahi ki copy bachaayein", "बही की कॉपी बचाएँ")}</h2>
+      <p role="alert" className="warning">
+        {slot === "book"
+          ? t(
+              "Pichhli copy khul nahi rahi. Abhi ki bahi ka backup lein.",
+              "पिछली कॉपी नहीं खुल रही। अभी की बही का बैकअप लें।",
+            )
+          : t(
+              "Abhi ki bahi khul nahi rahi. Pichhli copy mein nayi entries chhoot sakti hain.",
+              "अभी की बही नहीं खुल रही। पिछली कॉपी में नई एंट्री छूट सकती हैं।",
+            )}
+      </p>
+      <h3>{intact.shop}</h3>
+      <p>
+        {totals.customers} {t("graahak", "ग्राहक")} · {money(totals.due)} {t("baaki", "बकाया")} ·{" "}
+        {money(totals.advance)} {t("advance", "अग्रिम")}
+      </p>
+      <p className="hint">
+        {t(
+          "Data saaf na karein. File mein niji notes bhi hain. Ise sambhaal kar rakhein.",
+          "डेटा साफ़ न करें। फ़ाइल में निजी नोट भी हैं। इसे सँभालकर रखें।",
+        )}
+      </p>
+      <button className="primary" disabled={busy} onClick={rescue}>
+        <I name="download" />
+        {slot === "book"
+          ? t("Abhi ki copy download karein", "अभी की कॉपी डाउनलोड करें")
+          : t("Pichhli copy download karein", "पिछली कॉपी डाउनलोड करें")}
+      </button>
+      {message && <p role="status">{message}</p>}
+      <button className="ghost" disabled={busy} onClick={() => location.reload()}>
+        {t("Dobara kholen", "दोबारा खोलें")}
+      </button>
+    </div>
+  );
+}
 
 export function Statement({ p, a, today }: { p: Props; a: Account; today: string }) {
   const {
@@ -25,31 +98,47 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
   const [end, setEnd] = useState(today);
   const [status, setStatus] = useState("");
   const [fallback, setFallback] = useState(false);
+  const request = useRef(0);
   const from = range ? addDays(today, 1 - range) : start,
     to = range ? today : end;
   const valid = dayValid(from) && dayValid(to) && from <= to && to <= today;
   const data = valid ? period(book, a.id, from, to) : null;
   const text = valid ? slip(book, a.id, from, to, t) : "";
+  useEffect(
+    () => () => {
+      request.current++;
+    },
+    [text],
+  );
   const reset = () => {
+    request.current++;
     setStatus("");
     setFallback(false);
   };
   const copy = async () => {
     reset();
+    const id = request.current;
+    if (!(await p.verify()) || id !== request.current) return;
     try {
       await navigator.clipboard.writeText(text);
+      if (id !== request.current) return;
       setStatus(t("Parchi copy hui.", "पर्ची कॉपी हुई।"));
     } catch {
+      if (id !== request.current) return;
       setFallback(true);
       setStatus(t("Neeche se text chunein aur copy karein.", "नीचे से टेक्स्ट चुनें और कॉपी करें।"));
     }
   };
   const share = async () => {
     reset();
+    const id = request.current;
+    if (!(await p.verify()) || id !== request.current) return;
     try {
       await navigator.share({ text });
+      if (id !== request.current) return;
       setStatus(t("Share menu band hua.", "शेयर मेन्यू बंद हुआ।"));
     } catch (e) {
+      if (id !== request.current) return;
       if (e instanceof Error && e.name === "AbortError") setStatus(t("Share radd hua.", "शेयर रद्द हुआ।"));
       else {
         setFallback(true);
@@ -202,6 +291,14 @@ export function Files({ p }: { p: Props }) {
     try {
       requireValue(f.size <= maxBytes, "size");
       const checked = await stage(await f.text());
+      // Classic has no shop ID, so each migration is assigned a new one.
+      // A second import of exactly the same content must not evict the last rollback.
+      if (checked.source === 1) {
+        const candidate = { ...checked.book, shopId: snap.book.shopId };
+        requireValue(JSON.stringify(candidate) !== JSON.stringify(snap.book), "unchanged");
+      }
+      const today = shopDay();
+      requireValue(!checked.book.events.some((e) => e.day > today), "future");
       setCandidate(checked);
       go("restore");
     } catch (e) {
@@ -215,13 +312,7 @@ export function Files({ p }: { p: Props }) {
     setFailure("");
     setMsg("");
     try {
-      const contents = await backup(snap.book);
-      const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "munshi-" + shopDay() + "-v2.json";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      if (!(await downloadBook(snap.book, p.verify))) return;
       setMsg(
         t("Downloads mein file jaanchein. Ise niji rakhein.", "डाउनलोड में फ़ाइल जाँचें। इसे निजी रखें।"),
       );
@@ -253,8 +344,8 @@ export function Files({ p }: { p: Props }) {
           </div>
           <p className="hint">
             {t(
-              "Bahi isi browser mein hai. Data saaf karne ya phone badalne se pehle file rakhein. Backup mein niji note bhi honge.",
-              "बही इसी ब्राउज़र में है। डेटा साफ़ करने या फ़ोन बदलने से पहले फ़ाइल रखें। बैकअप में निजी नोट भी होंगे।",
+              "Phone badalne ya browser ka data mitaane se pehle backup lein. Jiske paas file hai, woh niji notes bhi padh sakta hai.",
+              "फ़ोन बदलने या ब्राउज़र का डेटा मिटाने से पहले बैकअप लें। जिसके पास फ़ाइल है, वह निजी नोट भी पढ़ सकता है।",
             )}
           </p>
           <button className="primary" disabled={blocked} onClick={download}>
@@ -365,12 +456,18 @@ export function Files({ p }: { p: Props }) {
           ) : (
             <p className="hint">
               {t("Abhi ki bahi", "अभी की बही")} · {snap.book.shop} · {money(current.due)}{" "}
-              {t("baaki", "बकाया")}
+              {t("baaki", "बकाया")} · {money(current.advance)} {t("advance", "अग्रिम")}
               <br />
               {t(
                 "Yeh pichhli bahi ke roop mein rahegi. Sirf ek pichhli copy rakhi jaati hai.",
                 "यह पिछली बही के रूप में रहेगी। सिर्फ़ एक पिछली कॉपी रखी जाती है।",
               )}
+            </p>
+          )}
+          {snap.prior && (page === "restore" || page === "start") && (
+            <p className="warning">
+              {t("Purani copy mit jaayegi", "पुरानी कॉपी मिट जाएगी")} · <b>{snap.prior.shop}</b>.{" "}
+              {t("Zaroorat ho to pehle use lautakar backup lein.", "ज़रूरत हो तो पहले उसे लौटाकर बैकअप लें।")}
             </p>
           )}
           <label className="ack">

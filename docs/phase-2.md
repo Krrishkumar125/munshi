@@ -25,6 +25,13 @@ The first load needs the local preview running. Wait for **Offline bhi chalega**
 - The maximum file size is 5 MiB. Writes reserve room for a future export. V2 includes an integrity checksum for accidental changes. It provides no encryption or proof of authorship. Local data and downloaded JSON can be read by people with access to the browser profile or file. Use trusted files only. The statement omits labels, notes, other accounts and detailed history. Clipboard and operating system share features can put text outside the app.
 - If storage is denied or full, fix the local storage issue. A failed transaction never reports success. Reload stale tabs before retrying. An unreadable stored book must be investigated before clearing anything. Use a separate clean profile with a known-good backup to check recovery. There is no remote recovery service.
 
+## If the screen or file looks wrong
+
+- **Another tab changed the book.** Reopen it when prompted. Check the account and its last entry before retrying. The pilot hides the obsolete view and checks the stored revision and book again before a copy, share or download, including when tab notifications are unavailable.
+- **An import is refused.** Check the file, date and device clock. Entries after today in India cannot be selected for restore. Classic needs a shop name and consistent customer identities. When supplied, its summary balances and last entry timestamps must match the entries. Reimporting the same unchanged export preserves the previous book.
+- **Only one stored copy is readable.** Leave the original profile intact. Use the recovery screen to download the readable copy. Keep the file private. Restore it in a separate clean profile on the pilot origin. Compare every account and the last known transactions. A previous copy can lack more recent entries.
+- **Neither copy is readable or the active record is missing.** Stop entering data. Keep the affected profile intact and rehearse recovery from a separate verified backup. The app cannot reconstruct a missing transaction. If the browser removes the entire database, the next visit can look like a first visit with a demo book.
+
 ## Verification
 
 Run `npm run typecheck`, `npm test`, `npm run eval`, `npm run build`, `npx playwright install --only-shell chromium` and `npx playwright test`. The two preview servers use different ports. The browser checks use disposable profiles with fictional data.
@@ -38,6 +45,16 @@ Run `npm run typecheck`, `npm test`, `npm run eval`, `npm run build`, `npx playw
 | Both | 4 records | ₹640 due, ₹60 advance | ₹640 due, ₹60 advance | ₹640 due, ₹60 advance |
 
 The [ledger checks](../tests/pilot.test.ts) cover money, the two midnight boundaries, private statements, ID validation, file damage and correction pairs. [Browser checks](../e2e/pilot.spec.ts) exercise the actual file picker, download, fresh-profile equality, interruption after a write request, offline cache, cross-tab races, double clicks and sharing fallbacks. [Storage checks](../e2e/pilot-storage.spec.ts) include quota failure, denied access, schema upgrade and stale review. Simulated errors and Chromium viewport sizes cannot establish durability on physical Android devices.
+
+Additional regression checks use disposable data.
+
+| Scenario | Expected outcome |
+| --- | --- |
+| Reverse the Classic fixture's input order | Station shows ₹500 → ₹840 → ₹640. Correcting ₹340 to ₹310 produces ₹500 → ₹810 → ₹610. |
+| Miss notifications and try an old statement after a balance change | The tab prompts for a reload before any clipboard, share or download action. |
+| Corrupt only the current or only the previous copy | The healthy copy exports and can be parsed. Reloading shows recovery again and leaves both records untouched. |
+| Search for a private label and open a new account | The public name starts empty. The Hindi demo also rejects labels that would make the two profiles look identical. |
+| Use a long Hindi shop name and ₹99,99,999.99 at 320 px | The total stays on one line alongside a reachable customer list. |
 
 ## Keep the field decision separate
 

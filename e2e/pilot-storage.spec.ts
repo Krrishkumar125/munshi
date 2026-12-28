@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { stage } from "../src/pilot/backup";
 
 const url = "http://127.0.0.1:4174/";
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
@@ -121,8 +123,9 @@ test("switching books in another tab stops an obsolete confirmation", async ({ p
   await other.getByLabel("Kalpanik dukaan ka naam").fill("Sample store");
   await other.getByRole("checkbox").check();
   await button(other, "Bahi badlein").click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Bahi badal gayi");
-  await expect(button(page, "Pakka karein")).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText("Bahi badal gayi");
+  await expect(button(page, "Pakka karein")).toHaveCount(0);
+  await expect(page.locator(".row,.bill,.private")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".shop")).toContainText("Sample store");
   await expect(page.locator(".row")).toHaveCount(0);
@@ -139,8 +142,112 @@ test("a reused intent is refused even at a fresh revision and after reload", asy
     await button(page, "Khata jaanchein").click();
     await button(page, "Badlaav pakka karein").click();
     if (updated === "Bus stop") await expect(page.locator(".profile")).toContainText("Bus stop");
-    else await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+    else await expect(page.getByRole("alert")).toContainText("Bahi badal gayi");
     await page.reload();
     await expect(page.locator(".row").first()).toContainText("Bus stop");
   }
+});
+
+// Mutate only the isolated Playwright profile, never an owner's book.
+async function simulateStorage(page: Page, fault: "active" | "prior" | "missing" | "change") {
+  return page.evaluate(
+    (mode) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("munshi-shop-pilot");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("books", "readwrite");
+          const books = tx.objectStore("books");
+          const read = books.get("active");
+          read.onsuccess = () => {
+            const value = read.result;
+            if (mode === "missing") books.delete("active");
+            else {
+              if (mode === "change") {
+                value.revision++;
+                value.book.events[0].amount += 7500;
+              } else value[mode === "active" ? "book" : "prior"] = { version: 2 };
+              books.put(value, "active");
+            }
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onabort = () => {
+            db.close();
+            reject(tx.error);
+          };
+        };
+      }),
+    fault,
+  );
+}
+for (const which of ["active", "prior"] as const) {
+  test("rescue the intact book without overwriting a damaged " + which + " copy", async ({ page }) => {
+    await page.goto(url);
+    await button(page, "Bahi aur backup").click();
+    await button(page, "Nayi bahi").click();
+    await page.getByLabel("Kalpanik dukaan ka naam").fill("Demo Store");
+    await page.getByRole("checkbox").check();
+    await button(page, "Bahi badlein").click();
+    await expect(page.locator(".shop")).toContainText("Demo Store");
+    await simulateStorage(page, which);
+    await page.reload();
+    const valid = which === "active" ? "Sharma Kirana" : "Demo Store";
+    await expect(page.locator(".rescue")).toContainText(valid);
+    await expect(page.locator(".row")).toHaveCount(0);
+    const download = page.waitForEvent("download");
+    await page.locator(".rescue .primary").click();
+    const raw = await readFile(await (await download).path(), "utf8");
+    expect((await stage(raw)).book.shop).toBe(valid);
+    await page.reload();
+    await expect(page.locator(".rescue")).toContainText(valid);
+  });
+}
+test("missing active record with saved intents never reseeds a demo", async ({ page }) => {
+  await page.goto(url);
+  await prepare(page);
+  await button(page, "Pakka karein").click();
+  await expect(page.locator(".bill")).toContainText("₹715");
+  await simulateStorage(page, "missing");
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("record nahi mila");
+  await expect(page.locator(".row")).toHaveCount(0);
+});
+
+test("a stale tab cannot copy, share or download after a missed notification", async ({ page }) => {
+  let downloads = 0;
+  page.on("download", () => {
+    downloads++;
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "BroadcastChannel", {
+      value: class {
+        constructor() {
+          throw new DOMException("Disabled", "SecurityError");
+        }
+      },
+    });
+    const outbound = async () => {
+      document.body.dataset.sent = "yes";
+    };
+    Object.defineProperty(navigator, "share", { value: outbound });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: outbound } });
+  });
+  for (const label of ["Copy karein", "Share menu", "Backup download karein"]) {
+    await page.goto(url);
+    if (label.startsWith("Backup")) await button(page, "Bahi aur backup").click();
+    else {
+      await page.locator(".row").first().click();
+      await button(page, "Parchi").click();
+    }
+    await simulateStorage(page, "change");
+    await button(page, label).click();
+    await expect(page.getByRole("alert")).toContainText("Bahi badal gayi");
+    await expect(page.locator(".slip,.row,textarea")).toHaveCount(0);
+    expect(await page.locator("body").getAttribute("data-sent")).toBeNull();
+  }
+  expect(downloads).toBe(0);
 });
