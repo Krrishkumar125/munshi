@@ -165,7 +165,7 @@ export function Daybook({ p, today, account }: { p: Props; today: string; accoun
       </details>
       <Speak
         p={p}
-        key={start + end}
+        key={"speech-" + start + end}
         text={[
           "नया उधार " + money(report.credit),
           "पैसे मिले " + money(report.paid),
@@ -179,7 +179,7 @@ export function Daybook({ p, today, account }: { p: Props; today: string; accoun
           {t("Badli rakam mool tareekh mein hai.", "बदली रकम मूल तारीख़ में है।")}
         </p>
       )}
-      <Matching p={p} key={start + end} paid={report.paid} />
+      <Matching p={p} key={"count-" + start + end} paid={report.paid} />
       <div className="between report-heading">
         <h3>
           {t("Khaate", "खाते")} · {rows.length}

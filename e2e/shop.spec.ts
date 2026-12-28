@@ -292,7 +292,11 @@ test("mock browser speech discards cancelled and partial results, with local Hin
   await close(page);
   await desk(page);
   await btn(page, "Report").click();
-  await btn(page, "7 din").click();
+  for (const range of ["Kal", "30 din", "Aaj", "7 din"]) {
+    await btn(page, range).click();
+    await expect(modal(page).locator(".speak")).toHaveCount(1);
+    await expect(modal(page).locator(".counted")).toHaveCount(1);
+  }
   await btn(page, "Hindi mein sunein").click();
   await expect(page.locator("html")).toHaveAttribute(
     "data-spoken",
