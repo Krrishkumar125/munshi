@@ -93,6 +93,7 @@ export const keyName = (s: string) =>
     .replace(/\s+/g, " ");
 // Optional Hindi search/display equivalents for the fictional seed only.
 const samples = new Map([
+  ["Sharma Kirana", "शर्मा किराना"],
   ["Ramesh", "रमेश"],
   ["Station", "स्टेशन"],
   ["Market", "मार्केट"],
@@ -282,6 +283,17 @@ export function apply(book: Book, action: Action, intent: string, now: Date): Bo
     case "post":
       requireValue(action.kind !== "payment" || action.received, "receipt");
       requireValue(action.repeat || !repeated(book, id, action.kind, action.amount, now), "repeat");
+      // A correction can reopen the original debt. A new sale after settlement
+      // must not reuse its promise. Preserve the owner's written note and holds.
+      if (
+        action.kind === "udhaar" &&
+        account.follow?.state === "promise" &&
+        audit(book).accounts[index].balance <= 0
+      ) {
+        const { note } = account.follow;
+        if (note) account.follow = { state: "note", note };
+        else delete account.follow;
+      }
       event(action.kind, action.amount);
       break;
     case "correct": {

@@ -9,9 +9,16 @@ import {
   type Book,
 } from "./book.js";
 import { validate, maxBytes } from "./backup.js";
+import { beginPass, collectionSample, passFor, type Pass } from "./collections.js";
 
-export type Snapshot = { revision: number; book: Book; prior?: Book };
-export type Change = Action | { type: "restore"; book: Book } | { type: "rollback" } | { type: "erase" };
+// Trial dates are local metadata. They never enter a portable Book or a monetary event.
+export type Snapshot = { revision: number; book: Book; prior?: Book; passes?: Pass[] };
+export type Change =
+  | Action
+  | { type: "activate"; reviewed: string }
+  | { type: "restore"; book: Book }
+  | { type: "rollback" }
+  | { type: "erase" };
 export type Commit = { expected: number; intent: string; change: Change };
 export const database = "munshi-shop-pilot";
 // A broken slot must never overwrite, or prevent export of, its healthy sibling.
@@ -73,12 +80,30 @@ function compute(current: Snapshot, cmd: Commit): Snapshot {
   requireValue(intent.trim() && intent.length <= 120);
   const revision = expected + 1;
   switch (change.type) {
+    case "activate": {
+      const shop = current.book.shopId;
+      const next = beginPass(passFor(current.passes, shop), shop, change.reviewed, new Date());
+      const previous = current.prior && passFor(current.passes, current.prior.shopId);
+      return {
+        ...current,
+        revision,
+        passes: previous && previous.shopId !== shop ? [next, previous] : [next],
+      };
+    }
     case "restore":
       requireValue(JSON.stringify(change.book) !== JSON.stringify(current.book), "unchanged");
-      return { revision, book: validate(change.book), prior: current.book };
+      // Keep metadata only for the two books still held on this device.
+      return {
+        revision,
+        book: validate(change.book),
+        prior: current.book,
+        passes: [...new Set([change.book.shopId, current.book.shopId])].flatMap(
+          (id) => passFor(current.passes, id) ?? [],
+        ),
+      };
     case "rollback":
       requireValue(current.prior, "missing");
-      return { revision, book: current.prior, prior: current.book };
+      return { ...current, revision, book: current.prior, prior: current.book };
     case "erase":
       return { revision, book: emptyBook("Munshi") };
     default:
@@ -87,7 +112,7 @@ function compute(current: Snapshot, cmd: Commit): Snapshot {
 }
 // One small pilot book per profile. No await, network, or separate read between
 // the version check, unique intent insert, change and read-back verification.
-function transaction(db: IDBDatabase, cmd?: Commit): Promise<Snapshot> {
+function transaction(db: IDBDatabase, cmd?: Commit, sample = false): Promise<Snapshot> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(["books", "intents"], "readwrite");
     const books = tx.objectStore("books");
@@ -116,7 +141,7 @@ function transaction(db: IDBDatabase, cmd?: Commit): Promise<Snapshot> {
           count.onsuccess = () => {
             if (count.result) fail(new LedgerError("missing"));
           };
-          next = { revision: 1, book: demoBook() };
+          next = { revision: 1, book: sample ? collectionSample() : demoBook() };
         } else {
           requireValue(read.result, "stale");
           next = compute(validSnapshot(read.result), cmd);
@@ -149,7 +174,7 @@ function transaction(db: IDBDatabase, cmd?: Commit): Promise<Snapshot> {
 }
 export function openPilot(onChange: () => void) {
   return new Promise<{
-    load: () => Promise<Snapshot>;
+    load: (sample?: boolean) => Promise<Snapshot>;
     check: (revision: number, book: Book, slot?: "book" | "prior") => Promise<boolean>;
     commit: (cmd: Commit) => Promise<Snapshot>;
     close: () => void;
@@ -193,7 +218,7 @@ export function openPilot(onChange: () => void) {
       };
       db.onclose = () => onChange();
       resolve({
-        load: () => transaction(db),
+        load: (sample) => transaction(db, undefined, sample),
         check: (revision, book, slot) => check(db, revision, book, slot),
         commit: async (cmd) => {
           const result = await transaction(db, cmd);

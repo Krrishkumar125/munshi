@@ -6,6 +6,7 @@ import type { Change, Snapshot } from "../src/pilot/storage";
 
 export { Logo, Storefront };
 const extra = {
+  message: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Zm2 5h10M7 13h6",
   lock: "M6 10h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v3",
   edit: "m15 5 4 4M4 20l4.5-.9L21 6.6 17.4 3 4.9 15.5 4 20Z",
   safe: "M12 3 4 6v6q0 6 8 10 8-4 8-10V6L12 3Zm-4 9 3 3 5-6",
