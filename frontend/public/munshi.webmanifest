@@ -1,0 +1,19 @@
+{
+  "name": "Munshi · Dukaan Demo",
+  "short_name": "Munshi",
+  "description": "Practice Hindi and Hinglish entries, collections and daily checks with fictional accounts.",
+  "id": "./dukaan.html",
+  "start_url": "./dukaan.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f6ef",
+  "theme_color": "#104f44",
+  "icons": [
+    { "src": "./munshi-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./munshi-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./munshi-icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Hafte ki vasooli", "url": "./dukaan.html#collections" }
+  ]
+}

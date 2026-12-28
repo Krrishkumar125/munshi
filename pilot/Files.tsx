@@ -14,6 +14,7 @@ import {
 } from "../src/pilot/book";
 import { backup, stage, maxBytes } from "../src/pilot/backup";
 import type { Recovery } from "../src/pilot/storage";
+import { Receipt } from "./Receipt";
 import { I, Sheet, money, due, errorMessage, type Props } from "./ui";
 
 async function downloadBook(book: Book, verify: Props["verify"]) {
@@ -259,7 +260,8 @@ export function Statement({ p, a, today }: { p: Props; a: Account; today: string
               "निजी पहचान और नोट नहीं दिखेंगे। सही व्यक्ति ख़ुद चुनें।",
             )}
           </p>
-          <ShareText p={p} key={text} text={text} />
+          <Receipt p={p} a={a} from={from} to={to} text={text} key={text} />
+          <ShareText p={p} key={"share" + text} text={text} />
         </>
       ) : (
         <p role="alert" className="warning">

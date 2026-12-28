@@ -1,12 +1,18 @@
 # Munshi
 
+## Phase 4 · Dukaan
+
+Open **Dukaan demo** from [Practice khata](https://krrishkumar125.github.io/munshi/#counter) once deployed. Try “रमेश को ३४० उधार”, choose the right Ramesh and review the balance before confirming. Ask about a balance, check a day's receipts against cash and UPI, correct a figure or print a single customer's statement. Use fictional data only.
+
+For the offline build run `npm ci`, `npm run build:frontend` and `npx vite preview --config frontend/vite.config.ts --host 127.0.0.1 --port 4173`. Open [Dukaan](http://127.0.0.1:4173/dukaan.html). [Walkthrough, competitive comparison and field checks](docs/phase-4.md).
+
 ## Phase 3 · Weekly collections demo
 
 Run `npm ci` and `npm run pilot`, then open [Hafte ki vasooli](http://127.0.0.1:4174/#collections) in a fresh browser profile for fictional promises. Try a receipt, return to the list and preview one reminder in Hindi or Hinglish. An existing book keeps its own dates. The 30-day demo costs ₹0 and ends automatically. The proposed ₹79 price is for future research. [Walkthrough, renewal measurement and rollback](docs/phase-3.md).
 
 ## Phase 2 · Recovery pilot
 
-Run `npm ci` and `npm run pilot`, then open [the separate counter](http://127.0.0.1:4174/). Use fictional data to try corrections, private notes, statement previews and a verified backup restore. [Walkthrough and test evidence](docs/phase-2.md). The public site continues to serve the practice counter and Classic.
+Run `npm ci` and `npm run pilot`, then open [the separate counter](http://127.0.0.1:4174/). Use fictional data to try corrections, private notes, statement previews and a verified backup restore. [Walkthrough and test evidence](docs/phase-2.md). The public demos use separate storage.
 
 ## Phase 1 practice counter
 

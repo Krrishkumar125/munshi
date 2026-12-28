@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { balanceOf, balances, formatINR, norm, type Ledger, type Proposal } from "../../../src/core/index.js";
 import { readSnapshot, writeSnapshot } from "../storage";
+import { useDisplayLanguage } from "../useDisplayLanguage";
 import { confirm, counterKey, newCustomer, period, practiceBook, trials } from "./model";
 import { Icon, Logo, Storefront } from "./Art";
 import { EntryPad } from "./EntryPad";
@@ -17,7 +18,7 @@ export function Counter() {
   const [book, setBook] = useState(() => initial.ledger ?? practiceBook());
   const [id, setId] = useState(book.customers[0]?.id);
   const [inside, setInside] = useState(false);
-  const [hi, setHi] = useState(false);
+  const [hi, setHi] = useDisplayLanguage(true);
   const [error, setError] = useState<"stale" | "save" | "read" | null>(initial.error ? "read" : null);
   const [notice, setNotice] = useState(0);
   const [search, setSearch] = useState("");
@@ -190,6 +191,14 @@ export function Counter() {
             </div>
             <Storefront />
           </div>
+          <a className="k-shop-demo" href="./dukaan.html">
+            <Icon name="shop" size={19} />
+            <span>
+              <b>{t("Dukaan demo", "दुकान डेमो")}</b>
+              <small>{t("Vasooli, sudhaar aur report", "वसूली, सुधार और रिपोर्ट")}</small>
+            </span>
+            <Icon name="arrow" size={16} />
+          </a>
           <div className="k-directoryBody">
             <div className="k-line">
               <h2>{t("Graahak", "ग्राहक")}</h2>

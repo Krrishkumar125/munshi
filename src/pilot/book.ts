@@ -199,7 +199,7 @@ export function slip(book: Book, id: string, from: string, to: string, t: T) {
   const s = period(book, id, from, to);
   // Never interpolate a private label, note, shop data, phone number or another account.
   const name = book.accounts.find((a) => a.id === id)!.name;
-  const publicName = /\p{N}/u.test(name) ? t("Graahak", "ग्राहक") : name;
+  const publicName = /\p{N}/u.test(name) ? t("Graahak", "ग्राहक") : t(name, sampleHindi(book, name));
   const label = (x: number) =>
     x < 0 ? t("Advance", "अग्रिम जमा") : x ? t("Baaki", "बकाया") : t("Hisaab saaf", "हिसाब साफ़");
   return [

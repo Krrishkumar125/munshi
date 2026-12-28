@@ -4,7 +4,7 @@
 
 ## Try it in five minutes
 
-Run `npm ci` and `npm run pilot` from the repository root. Use [the local pilot](http://127.0.0.1:4174/#collections) in a fresh browser profile. Only a first visit through that link seeds fictional promises. An existing pilot book keeps its own dates. The public Pages app has separate storage and stays on the practice flow.
+Run `npm ci` and `npm run pilot` from the repository root. Use [the local pilot](http://127.0.0.1:4174/#collections) in a fresh browser profile. Only a first visit through that link seeds fictional promises in the pilot. An existing pilot book keeps its own dates. The public [Dukaan demo](phase-4.md) has its own fictional promises and separate storage.
 
 1. Start the ₹0 demo. The first and last included days are shown in Indian time. The price is a proposed future test. No money is collected, no card or UPI details are requested and nothing renews automatically.
 2. Review **Vaade**. Sunita is overdue for ₹1,250, Ramesh at Station has ₹640 outstanding today and Gupta Ji has ₹320 outstanding with a date two days away. The seven-day view shows ₹2,210. **Aaj tak** shows ₹1,890. **Tareekh** sets an inclusive end date. These are current balances for the selected accounts, not forecasts of cash receipts. Earlier unpaid promises remain visible.

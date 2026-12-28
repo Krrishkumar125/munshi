@@ -6,6 +6,10 @@ import type { Change, Snapshot } from "../src/pilot/storage";
 
 export { Logo, Storefront };
 const extra = {
+  print: "M6 9V3h12v6M6 18H3V9h18v9h-3m-12-4h12v7H6zM17 11h.2",
+  audio: "M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
+  chart: "M3 4v17h18M7 16v-4m5 4V6m5 10V9",
+  menu: "M4 6h16M4 12h16M4 18h16",
   message: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Zm2 5h10M7 13h6",
   lock: "M6 10h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v3",
   edit: "m15 5 4 4M4 20l4.5-.9L21 6.6 17.4 3 4.9 15.5 4 20Z",

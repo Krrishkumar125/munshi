@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { useDisplayLanguage } from "../frontend/src/useDisplayLanguage";
+import { Daybook } from "./Daybook";
+import { QuickEntry } from "./Capture";
+import { DemoMenu } from "./DemoMenu";
 import {
   audit,
   history,
@@ -34,18 +37,23 @@ import { Collections, offerEnabled } from "./Collections";
 import { matches } from "../src/pilot/collections";
 import "./style.css";
 import "./collections.css";
+import "./shop.css";
 
-type View = "profile" | "add" | "files" | "note" | "promise" | "slip" | { kind: Kind; old?: Movement } | null;
+type View =
+  | "report"
+  | "quick"
+  | "profile"
+  | "add"
+  | "files"
+  | "note"
+  | "promise"
+  | "slip"
+  | { kind: Kind; old?: Movement; draft?: string }
+  | null;
 const listRequested = () => offerEnabled && ["#collections", "#collections/account"].includes(location.hash);
 
-function App() {
-  const [hi, setHi] = useState(() => {
-    try {
-      return localStorage.getItem("language") === "hi";
-    } catch {
-      return false;
-    }
-  });
+export function App({ practice }: { practice: boolean }) {
+  const [hi, setHi] = useDisplayLanguage(practice);
   const t: T = (r, h) => (hi ? h : r);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState<unknown>(null);
@@ -90,23 +98,18 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.lang = hi ? "hi" : "hi-Latn";
-    try {
-      localStorage.setItem("language", hi ? "hi" : "roman");
-    } catch {
-      /* language remains in memory */
-    }
   }, [hi]);
   useEffect(() => {
     let disposed = false;
     const connect = async () => {
       try {
-        const store = await openPilot(() => setStale(true));
+        const store = await openPilot(() => setStale(true), practice);
         if (disposed) {
           store.close();
           return;
         }
         db.current = store;
-        const initial = await store.load(listRequested());
+        const initial = await store.load(offerEnabled && (practice || listRequested()));
         latest.current = initial.revision;
         setSnapshot(initial);
         select(initial.book.accounts[0]?.id ?? "");
@@ -223,12 +226,12 @@ function App() {
       </div>
       <button
         className="backup"
-        aria-label={t("Bahi aur backup", "बही और बैकअप")}
+        aria-label={practice ? t("Demo menu", "डेमो मेन्यू") : t("Bahi aur backup", "बही और बैकअप")}
         disabled={!snapshot || stale}
         onClick={() => open("files")}
       >
-        <I name="database" n={18} />
-        <span>{t("Backup", "बैकअप")}</span>
+        <I name={practice ? "menu" : "database"} n={18} />
+        <span>{practice ? t("Menu", "मेन्यू") : t("Backup", "बैकअप")}</span>
       </button>
     </header>
   );
@@ -303,7 +306,12 @@ function App() {
         setSearch("");
         jump(change.id);
       }
-      if (change.type === "restore" || change.type === "rollback" || change.type === "erase") {
+      if (
+        change.type === "restore" ||
+        change.type === "rollback" ||
+        change.type === "erase" ||
+        change.type === "reset-demo"
+      ) {
         window.history.replaceState(null, "", location.pathname);
         setScreen("home");
         setSearch("");
@@ -384,6 +392,16 @@ function App() {
               <b>{money(auditData.advance)}</b>
             </div>
             <Storefront />
+          </div>
+          <div className="shortcuts">
+            <button className="quick-entry" onClick={() => open("quick")}>
+              <I name={practice ? "mic" : "note"} />
+              {practice ? t("Bolein ya likhein", "बोलें या लिखें") : t("Likh kar jodein", "लिखकर जोड़ें")}
+            </button>
+            <button onClick={() => open("report")}>
+              <I name="chart" n={18} />
+              {t("Report", "रिपोर्ट")}
+            </button>
           </div>
           <div className="directory-top">
             <div className="between">
@@ -625,7 +643,9 @@ function App() {
       <footer>
         <span>
           <I name="lock" n={14} />
-          {t("Pilot · Sirf kalpanik hisaab rakhein", "पायलट · सिर्फ़ काल्पनिक हिसाब रखें")}
+          {practice
+            ? t("Demo · Sirf kalpanik hisaab", "डेमो · सिर्फ़ काल्पनिक हिसाब")
+            : t("Pilot · Sirf kalpanik hisaab rakhein", "पायलट · सिर्फ़ काल्पनिक हिसाब रखें")}
         </span>
         <span>
           {!cached
@@ -638,26 +658,45 @@ function App() {
         <Add p={p} initial={visible.length || search.trim().length > 60 ? "" : search.trim()} />
       )}
       {current && view === "profile" && <Add p={p} initial={current.name} existing={current} />}
-      {view === "files" && <Files p={p} />}
+      {view === "files" && (practice ? <DemoMenu p={p} /> : <Files p={p} />)}
+      {view === "report" && (
+        <Daybook
+          p={p}
+          today={today}
+          account={(next) => {
+            open(null);
+            jump(next);
+          }}
+        />
+      )}
+      {view === "quick" && (
+        <QuickEntry
+          p={p}
+          voice={practice}
+          show={(next) => {
+            open(null);
+            jump(next);
+          }}
+          review={(next, kind, draft) => {
+            jump(next);
+            open({ kind, draft });
+          }}
+        />
+      )}
       {current && (view === "note" || view === "promise") && (
         <Follow p={p} a={display(current)} schedule={view === "promise"} />
       )}
       {current && view === "slip" && <Statement p={p} a={current} today={today} />}
       {current && view && typeof view === "object" && (
-        <Entry p={p} a={display(current)} initial={view.kind} balance={balance} old={view.old} />
+        <Entry
+          p={p}
+          a={display(current)}
+          initial={view.kind}
+          balance={balance}
+          old={view.old}
+          draft={view.draft}
+        />
       )}
     </main>
   );
-}
-const root = createRoot(document.getElementById("root")!);
-if (
-  window.top !== window ||
-  location.origin !== "http://127.0.0.1:4174" ||
-  (location.pathname !== "/" && location.pathname !== "/index.html")
-) {
-  root.render(<p role="alert">Open the separate Munshi pilot at http://127.0.0.1:4174/</p>);
-} else {
-  root.render(<App />);
-  if ("serviceWorker" in navigator)
-    navigator.serviceWorker.register("./sw.js").catch(() => console.warn("Offline shell unavailable"));
 }

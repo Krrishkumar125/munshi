@@ -246,6 +246,8 @@ function findDirection(tokens: Token[], from: number, to: number, name: NameHit 
   const hit = (d: Direction, t: Token): DirectionHit => ({ direction: d, word: t.text, span: [t.start, t.end] });
   // "jama kiye ya udhaar liya": the owner offered both answers, so neither is chosen.
   if (choice && pay && (udh || take)) return { direction: null };
+  // "Ramesh ne 200 diye udhaar" could be a repayment or new credit.
+  if (give && hasNe && udh && !ENTRY_WORDS.has(udh.norm) && !pay) return { direction: null };
   if (sent && (hasNe || hasSe) && !hasKo) return hit("payment", sent);
   // A payment to a customer is not necessarily money received by the shop.
   if (pay && hasKo && !hasNe && !hasSe) return { direction: null };
