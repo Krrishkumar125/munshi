@@ -1,4 +1,4 @@
-import { ITEMS, norm, tokenize } from "./numbers.js";
+import { FRACTIONS, ITEMS, MULTIPLIERS, PREFIXES, norm, tokenize } from "./numbers.js";
 import type { ClarifyReason } from "./types.js";
 
 // A message, screenshot, future promise or pending transfer is not a receipt.
@@ -21,12 +21,40 @@ const returns = new Set(["wapas","vaapas","vapas","wapis","return","returned","�
 const goods = new Set(["saman","samaan","maal","goods","item","items","सामान","माल"]);
 const previous = new Set(["purana", "purane", "purani", "pichla", "pichhla", "previous", "opening", "पुराना", "पुरानी", "पिछला"]);
 const dues = new Set(["udhaar", "udhar", "baki", "baaki", "bakaya", "balance", "due", "dues", "बकाया", "बाकी", "उधार"]);
-const settled = new Set(["jama", "diye", "diya", "mila", "mile", "paid", "received", "chukaya", "चुकाया", "जमा", "मिले", "दिए", "दिये"]);
+const settled = new Set([
+  "jama", "diye", "diya", "dia", "mila", "mile", "paid", "received", "chukaya", "bheje", "bheja",
+  "चुकाया", "जमा", "मिले", "मिला", "दिए", "दिये", "दिया", "भेजे", "भेजा",
+]);
+const remaining = new Set([
+  "baki", "baaki", "bakaya", "baakii", "बकाया", "बाकी", "बाकि", "बाक़ी", "शेष",
+  "remaining", "left", "outstanding", "due", "balance", "bacha", "bache", "बचा", "बचे",
+].map(norm));
+const zero = new Set(["zero", "shunya", "शून्य", "जीरो", "ज़ीरो"].map(norm));
+const obligation = /(?:^| )(?:(?:dena|dene|lena|lene|milne|bhejna|bhejne|karna|karni|karne|aane) (?:hai|hain|tha|thi|the)|(?:देना|देने|लेना|लेने|मिलने|भेजना|भेजने|करना|करनी|करने|आने) (?:है|हैं|था|थी|थे)|yet to pay|still to pay)(?: |$)/;
 
 export function statusHold(input: string): ClarifyReason | null {
   const tokens = tokenize(input);
   const words = tokens.filter(t => t.kind === "word").map(t => t.norm);
-  if (words.some(w => uncertain.has(w)) || nonReceipt.test(words.join(" "))) return "unconfirmed_payment";
+  const phrase = words.join(" ");
+  if (words.some(w => uncertain.has(w)) || nonReceipt.test(phrase) || obligation.test(phrase))
+    return "unconfirmed_payment";
+  // "Paise de diye, ab 100 baaki hai" names the remainder, not the amount received.
+  // Keep explicit repayments such as "purana baki 100 jama kiya" available.
+  const paymentAt = words.findIndex(w => settled.has(w));
+  if (words.some((w, i) => remaining.has(w) && (
+    (paymentAt !== -1 && paymentAt < i) ||
+    /^(?:hai|hain|tha|the|reh|rah|है|हैं|था|थे|रह|रहा|हुआ)$/.test(words[i + 1] ?? "")
+  ))) return "prior_balance";
+  for (let i = 1; i < tokens.length; i++) {
+    const prev = tokens[i - 1], token = tokens[i];
+    // An explicit zero must never become the implicit one in "sau" or "hazaar".
+    if (MULTIPLIERS.has(token.norm) && (zero.has(prev.norm) || (prev.kind === "num" && Number(prev.norm) === 0)))
+      return "invalid_amount";
+    // A speech engine may render "sava sau" as "sava 100". Do not add 25 paise.
+    if (PREFIXES.has(prev.norm) && (PREFIXES.has(token.norm) || FRACTIONS.has(token.norm) ||
+        (token.kind === "num" && (!Number.isInteger(Number(token.norm)) || Number(token.norm) >= 100))))
+      return "invalid_amount";
+  }
   // Keep separate clauses separate: money returned and a new sale can coexist.
   let item = false;
   let returned = false;

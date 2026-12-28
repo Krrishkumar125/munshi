@@ -11,6 +11,15 @@ shop.customers.push({
 
 describe("collections beyond the benchmark", () => {
   it.each([
+    "Sunita ne aadhe de diye, ab 300 baaki hai",
+    "Sunita ne 200 jama dene hain",
+    "रमेश ने पैसे दे दिए अभी १०० बाक़ी हैं",
+    "सुनीता ने पैसे दिए, अब २०० देने हैं",
+    "Sunita ne 0 sau diye",
+    "Sunita ne zero hazaar diye",
+    "मोहन ने शून्य सौ रुपये जमा किए",
+    "Ramesh ne sava 100 jama kiye",
+    "सुनीता ने साढ़े ३०० रुपये दिए",
     "Ramesh paid ₹700, UPI failed",
     "रमेश ने ९०० का स्क्रीनशॉट भेजा",
     "रमेश का १०० का पेमेंट पेंडिंग है",

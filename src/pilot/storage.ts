@@ -18,9 +18,11 @@ export type Change =
   | { type: "activate"; reviewed: string }
   | { type: "restore"; book: Book }
   | { type: "rollback" }
-  | { type: "erase" };
+  | { type: "erase" }
+  | { type: "reset-demo" };
 export type Commit = { expected: number; intent: string; change: Change };
 export const database = "munshi-shop-pilot";
+const practiceDatabase = "munshi-shop-practice";
 // A broken slot must never overwrite, or prevent export of, its healthy sibling.
 // Keep the original record untouched until the owner has checked the rescue file.
 export class Recovery extends LedgerError {
@@ -104,6 +106,8 @@ function compute(current: Snapshot, cmd: Commit): Snapshot {
     case "rollback":
       requireValue(current.prior, "missing");
       return { ...current, revision, book: current.prior, prior: current.book };
+    case "reset-demo":
+      return { revision, book: collectionSample() };
     case "erase":
       return { revision, book: emptyBook("Munshi") };
     default:
@@ -114,6 +118,7 @@ function compute(current: Snapshot, cmd: Commit): Snapshot {
 // the version check, unique intent insert, change and read-back verification.
 function transaction(db: IDBDatabase, cmd?: Commit, sample = false): Promise<Snapshot> {
   return new Promise((resolve, reject) => {
+    const practice = db.name === practiceDatabase;
     const tx = db.transaction(["books", "intents"], "readwrite");
     const books = tx.objectStore("books");
     const intents = tx.objectStore("intents");
@@ -132,6 +137,16 @@ function transaction(db: IDBDatabase, cmd?: Commit, sample = false): Promise<Sna
     const read = books.get("active");
     read.onsuccess = () => {
       try {
+        if (practice && read.result !== undefined)
+          requireValue(read.result.book?.demo === true && !read.result.prior, "invalid");
+        if (cmd) {
+          requireValue(
+            practice
+              ? !["restore", "rollback", "erase"].includes(cmd.change.type)
+              : cmd.change.type !== "reset-demo",
+            "invalid",
+          );
+        }
         if (!cmd && read.result !== undefined) {
           next = loadSnapshot(read.result);
           return;
@@ -145,7 +160,7 @@ function transaction(db: IDBDatabase, cmd?: Commit, sample = false): Promise<Sna
         } else {
           requireValue(read.result, "stale");
           next = compute(validSnapshot(read.result), cmd);
-          if (cmd.change.type === "erase") intents.clear();
+          if (cmd.change.type === "erase" || cmd.change.type === "reset-demo") intents.clear();
           const add = intents.add(next.revision, cmd.intent);
           add.onerror = () => {
             if (add.error?.name === "ConstraintError") failure = new LedgerError("duplicate");
@@ -172,14 +187,15 @@ function transaction(db: IDBDatabase, cmd?: Commit, sample = false): Promise<Sna
     };
   });
 }
-export function openPilot(onChange: () => void) {
+export function openPilot(onChange: () => void, practice = false) {
+  const name = practice ? practiceDatabase : database;
   return new Promise<{
     load: (sample?: boolean) => Promise<Snapshot>;
     check: (revision: number, book: Book, slot?: "book" | "prior") => Promise<boolean>;
     commit: (cmd: Commit) => Promise<Snapshot>;
     close: () => void;
   }>((resolve, reject) => {
-    const req = indexedDB.open(database, 2);
+    const req = indexedDB.open(name, 2);
     let blocked = false;
     req.onblocked = () => {
       blocked = true;
@@ -203,7 +219,7 @@ export function openPilot(onChange: () => void) {
       }
       let channel: BroadcastChannel | undefined;
       try {
-        if (typeof BroadcastChannel === "function") channel = new BroadcastChannel(database);
+        if (typeof BroadcastChannel === "function") channel = new BroadcastChannel(name);
       } catch {
         // Some embedded browsers expose the constructor but block its use.
       }

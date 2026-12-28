@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Speak } from "./Receipt";
 import { makeId } from "../src/core/ledger";
 import { parseAmount } from "../src/core/accounts";
 import { normalizeDigits } from "../src/core/numbers";
@@ -8,6 +9,7 @@ import {
   keyName,
   opening,
   repeated,
+  sampleHindi,
   signed,
   shopDay,
   type Kind,
@@ -95,18 +97,20 @@ export function Entry({
   a,
   balance,
   initial,
+  draft,
   old,
 }: {
   p: Props;
   a: Account;
   balance: number;
   initial: Kind;
+  draft?: string;
   old?: Movement;
 }) {
   const { t, save, busy, stale } = p;
   const [kind, setKind] = useState(initial);
-  const [value, setValue] = useState(old ? String(old.amount / 100) : "");
-  const [review, setReview] = useState("");
+  const [value, setValue] = useState(old ? String(old.amount / 100) : (draft ?? ""));
+  const [review, setReview] = useState(() => (draft ? makeId("save") : ""));
   const [received, setReceived] = useState(false);
   const [repeat, setRepeat] = useState(false);
   const amount = parseAmount(value) ?? 0;
@@ -198,6 +202,17 @@ export function Entry({
               <strong>{money(after)}</strong>
             </div>
           </div>
+          <Speak
+            p={p}
+            text={[
+              /\p{N}/u.test(a.name) ? "ग्राहक" : sampleHindi(p.snap.book, a.name),
+              direction(kind, (_, h) => h),
+              money(amount),
+              "नया हिसाब",
+              due(after, (_, h) => h),
+              money(after),
+            ].join("। ")}
+          />
           {after < 0 && (
             <p className="hint">
               {t("Graahak ke paise advance mein hain.", "ग्राहक के पैसे अग्रिम जमा हैं।")}
