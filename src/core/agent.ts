@@ -1,11 +1,12 @@
 import type { AgentRun, ClarifyOption, Direction, EntryOverride, ExtractedEntry, Extraction, Intent, Ledger, Outcome, PlanStep, Proposal, ProposalWarning, ProviderAttempt, StepStatus, TraceStep } from "./types.js";
+import { statusHold } from "./intentGuard.js";
 import { NEGATION, QUESTION_STARTS, parseUtterance, type ParseContext } from "./parser.js";
 import { verifyEntry, type EntryVerification } from "./verify.js";
 import { applyProposals, balanceOf, balances, findCustomer, makeId, recentDuplicates, signed } from "./ledger.js";
 import { formatINR, toPaise } from "./money.js";
 import { draftReminder } from "./reminder.js";
 import { toCSV, toStatementJSON } from "./export.js";
-import { norm, normalizeDigits, tokenize } from "./numbers.js";
+import { norm, normalizeDigits, numbersIn, tokenize } from "./numbers.js";
 
 export interface Provider {
   name: string;
@@ -88,9 +89,22 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
   const push = (s: { tool: string; why: string }, status: StepStatus, summary: string, details: string[], t0: number) =>
     steps.push({ tool: s.tool, why: s.why, status, summary, details, durationMs: Math.round((t() - t0) * 10) / 10 });
 
+  const hold = statusHold(input);
+  // Preserve read-only queries such as "Ramesh ka pending kitna hai?".
   const det = parseUtterance(input, ctx);
   const plan = planFor(det.intent);
   const finish = (outcome: Outcome, provider: string): AgentRun => ({ id: idGen("run"), input, at: now.toISOString(), plan, steps, outcome, provider, providerAttempts: attempts });
+
+  if (rawInput.trim().length > MAX_INPUT_CHARS || (hold && det.intent === "record")) {
+    const reason = rawInput.trim().length > MAX_INPUT_CHARS ? "unparseable" : hold!;
+    const question = reason === "unconfirmed_payment"
+      ? "Payment not confirmed. Check the actual receipt before recording it. Nothing saved."
+      : reason === "goods_return" ? "This sounds like a return of goods. Check the original sale before recording any money."
+      : reason === "prior_balance" ? "That sounds like an earlier balance. Check the account before adding new credit."
+      : "Note too long. Please repeat just one transaction.";
+    push(TOOLS.check, "warn", question, [], t());
+    return finish({ kind: "clarify", reason, clauseIndex: 0, question, options: [], acceptsAmount: false, acceptsCustomer: false }, "deterministic");
+  }
 
   // Step 1: parse, trying hosted model providers first and the deterministic parser last.
   let t0 = t();
@@ -198,21 +212,25 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
   }
 
   // Record intent from here on.
-  const NEGATIVE = /(^|[\s(])[-\u2212](?:rs\.?|\u20B9)?\d/i;
+  // A spaced list separator ("Ramesh - 500 jama") differs from a signed amount.
+  const NEGATIVE = /(?:^|[\s(₹])-(?:rs\.?|₹)?\d|−\s*(?:rs\.?|₹)?\s*\d|(?:^|\s)(?:minus|माइनस)\s/i;
+  const spacedSign = /(?:^|(?:^|\s)(?:ne|ko|se|ने|को|से)\s+|[₹(]\s*)-\s+(?:rs\.?|₹)?\s*\d/i;
   const CORRECTION = /\b(nahi\s+nahi|nahin\s+nahin|no\s+no|matlab|sorry|oops|galat|i\s+mean|actually)\b/i;
   const words = tokenize(input.replace(/\u2019/g, "'")).filter((x) => x.kind === "word");
   const negated = words.some((x) => NEGATION.has(x.norm));
-  const asked = /[?\uFF1F]\s*$/.test(input.trim()) || (words.length > 0 && QUESTION_STARTS.has(words[0].norm));
+  const asked = /[?？]/.test(input) || QUESTION_STARTS.has(words[0]?.norm) || words.some(x => x.norm === "kya" || x.norm === "क्या");
   const numericText = normalizeDigits(input);
+  const subunits = numbersIn(input).some(n =>
+    /^(?:\s*)(?:paise|paisa|पैसे|पैसा)(?=\s|$|[.,।])/iu.test(input.slice(n.span[1])));
+  const invalidFormat = subunits || /\d+\.\d{3,}|(?:^|[^0-9])\.\d|\d\.\d+\.\d/.test(numericText)
+    || (numericText.match(/\d+(?:,\d+)+/g) ?? []).some(n => !/^\d{1,3}(?:(?:,\d{2})*,\d{3}|(?:,\d{3})+)$/.test(n))
+    || det.entries.some(e => e.amount !== null && !Number.isSafeInteger(toPaise(e.amount)));
   const dated = /\b(?:kal|parso|parson|yesterday|tomorrow|last week)\b|(?:^|\s)(?:कल|परसों)(?=\s|$)/i.test(input);
-  const returnOfGoods = /(?:\b(?:saman|samaan|maal|goods|item)\b|सामान|माल)\s+(?:wapas|vaapas|vapas|return|वापस)|\breturned (?:the )?(?:goods|items?)\b/i.test(input);
   const early = dated && extraction.entries.some(e => e.amount !== null)
     ? { reason: "unsupported_date" as const, why: "the note names another day", question: "This ledger records entries for today. I can't backdate or schedule a payment. Please check the date before recording it." }
-    : returnOfGoods
-    ? { reason: "goods_return" as const, why: "a goods return is different from a payment", question: "This sounds like a return of goods. Please check the original sale. I haven't recorded a cash payment." }
-    : /\d+\.\d{3,}/.test(numericText)
-    ? { reason: "invalid_amount" as const, why: "a number has more than two decimal places", question: "Please state a rupee amount with at most two decimal places." }
-    : NEGATIVE.test(numericText)
+    : invalidFormat
+    ? { reason: "invalid_amount" as const, why: "invalid units, decimals or grouping", question: "Check the amount in rupees. Use digits without commas and at most two decimal places." }
+    : NEGATIVE.test(numericText) || spacedSign.test(numericText)
     ? { reason: "invalid_amount" as const, why: "a negative amount was found", question: "Amounts cannot be negative. To reduce what someone owes, record a payment (jama) with the positive amount, for example: \"Ramesh ne 500 jama kiye\"." }
     : CORRECTION.test(input)
       ? { reason: "self_correction" as const, why: "the note corrects itself", question: "This note seems to correct itself, so I will not guess which number is final. Please type the final version once, for example: \"Ramesh ne 60 ka saman liya\"." }
@@ -235,11 +253,19 @@ export async function runAgent(rawInput: string, ledger: Ledger, opts: RunOption
   let vStatus: StepStatus = "ok";
   if (provider !== "deterministic") {
     const bad = extraction.entries.some((e, i) => (e.amount !== null && !checks[i].amountOk) || (e.customer !== null && !checks[i].customerOk));
-    if (bad || (!extraction.entries.length && det.entries.length)) {
+    // Ground each amount in its own clause. Individually plausible amounts
+    // can still be swapped between customers or reverse a payment.
+    const conflicts = extraction.entries.length !== det.entries.length || det.entries.some((d, i) => {
+      const model = extraction.entries[i];
+      return d.amount !== model.amount ||
+        (d.direction && model.direction !== d.direction) ||
+        (d.customer && norm(d.customer) !== norm(model.customer ?? ""));
+    });
+    if (bad || conflicts) {
       vStatus = "warn";
       checks.forEach((c) => vDetails.push(...c.notes.filter((n) => n.includes("NOT"))));
       vDetails.push("model output rejected: switched to the deterministic parser");
-      attempts.push({ provider, status: "rejected", note: "an amount or name was not in the input" });
+      attempts.push({ provider, status: "rejected", note: "unverified amount, customer or direction" });
       extraction = det;
       provider = "deterministic";
       checks = extraction.entries.map((e) => verifyEntry(input, e, ctx));

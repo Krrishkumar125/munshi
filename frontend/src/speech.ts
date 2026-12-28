@@ -2,11 +2,12 @@ type Rec = {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
+  abort?(): void;
 };
 
 function ctor(): (new () => Rec) | null {
@@ -22,24 +23,40 @@ export function listen(lang: string, onText: (text: string, final: boolean) => v
     onEnd("Voice input needs Chrome or Edge. Typing always works.");
     return () => undefined;
   }
-  const rec = new C();
-  rec.lang = lang;
-  rec.interimResults = true;
-  rec.continuous = false;
-  let err: string | undefined;
-  rec.onresult = (e) => {
-    let text = "";
-    let final = false;
-    for (let i = 0; i < e.results.length; i++) {
-      text += e.results[i][0].transcript;
-      final = (e.results[i] as unknown as { isFinal?: boolean }).isFinal === true;
+  let rec: Rec;
+  let timer: ReturnType<typeof setTimeout>;
+  let ended = false;
+  let received = false;
+  function finish(error?: string) {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    if (rec) {
+      rec.onresult = rec.onerror = rec.onend = null;
+      try { if (rec.abort) rec.abort(); else rec.stop(); } catch { /* already stopped */ }
     }
-    onText(text, final);
-  };
-  rec.onerror = (e) => {
-    err = e.error === "not-allowed" ? "Microphone permission denied. You can type instead." : "Voice error: " + e.error;
-  };
-  rec.onend = () => onEnd(err);
-  rec.start();
-  return () => rec.stop();
+    onEnd(error);
+  }
+  try {
+    rec = new C();
+    rec.lang = lang;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = e => {
+      if (ended) return;
+      const results = Array.from(e.results);
+      const text = results.map(r => r[0]?.transcript ?? "").join(" ").trim();
+      if (!text) return;
+      const final = results.every(r => r.isFinal);
+      received = final;
+      onText(text, final);
+    };
+    rec.onerror = e => finish(e.error === "not-allowed" ? "Microphone permission denied. You can type instead." : "Voice error: " + e.error);
+    rec.onend = () => finish(received ? undefined : "No clear speech received. Please try again.");
+    timer = setTimeout(() => finish("Voice input timed out. Please try again."), 15000);
+    rec.start();
+  } catch {
+    finish("Voice input unavailable. You can type instead.");
+  }
+  return () => finish();
 }

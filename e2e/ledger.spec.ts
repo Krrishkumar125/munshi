@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("find an alias, collect, restore and check a running statement", async ({page}) => {
-  await page.goto("/");
+  await page.goto("/#classic");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByText("Khata", { exact: true }).click();
   await page.getByLabel("Find customer").fill("vicky");
@@ -33,7 +33,7 @@ test("find an alias, collect, restore and check a running statement", async ({pa
 });
 
 test("reload offline, prepare an entry and confirm once", async ({page, context}) => {
-  await page.goto("/");
+  await page.goto("/#classic");
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await context.setOffline(true);
   await page.reload();
@@ -47,7 +47,7 @@ test("reload offline, prepare an entry and confirm once", async ({page, context}
 });
 
 test("protect unreadable originals and stale tabs", async ({page, context}) => {
-  await page.goto("/");
+  await page.goto("/#classic");
   await page.evaluate(() => localStorage.setItem("munshi:v1:ledger", "malformed"));
   await page.reload();
   await expect(page.getByRole("alert")).toContainText("could not be read");
@@ -55,7 +55,7 @@ test("protect unreadable originals and stale tabs", async ({page, context}) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   const second = await context.newPage();
-  await second.goto("/");
+  await second.goto("/#classic");
   await second.getByText("Udhaar with quantity").click();
   await second.getByText("Pakka karo & Save").click();
   await expect(page.getByRole("alert")).toContainText("another tab");
@@ -67,7 +67,7 @@ test("protect unreadable originals and stale tabs", async ({page, context}) => {
 });
 
 test("show storage failures without confirming the payment", async ({page}) => {
-  await page.goto("/");
+  await page.goto("/#classic");
   await page.evaluate(() => {
     Storage.prototype.setItem = () => { throw new DOMException("Full", "QuotaExceededError"); };
   });

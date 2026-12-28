@@ -1,0 +1,1378 @@
+{
+  "title": "Munshi · 56 synthetic text checks",
+  "source": "https://github.com/Krrishkumar125/munshi/tree/5952713a2070e21ba3ce42a1fe9072402d87ebe0",
+  "checkedOn": "2026-12-28",
+  "testTime": "2026-12-28T12:00:00Z",
+  "method": "Call src/core/agent.ts runAgent on a fresh copy of the fixture for each input with opts.now set to new Date(testTime). Use the default deterministic parser. Compare outcome.kind and the ordered proposal fields shown. For guided cases only, add the extra aliases before the call. No microphone, hosted model or real customer data was used.",
+  "fixture": {
+    "version": 1,
+    "shopName": "Test",
+    "language": "hinglish",
+    "customers": [
+      {
+        "id": "R",
+        "name": "Ramesh",
+        "aliases": [
+          "रमेश"
+        ],
+        "createdAt": "2026-12-20T12:00:00Z"
+      },
+      {
+        "id": "S",
+        "name": "Sharma Store",
+        "aliases": [
+          "शर्मा स्टोर"
+        ],
+        "createdAt": "2026-12-20T12:00:00Z"
+      },
+      {
+        "id": "G",
+        "name": "Gupta Ji",
+        "aliases": [
+          "गुप्ता जी"
+        ],
+        "createdAt": "2026-12-20T12:00:00Z"
+      }
+    ],
+    "entries": [
+      {
+        "id": "saleR",
+        "customerId": "R",
+        "amountPaise": 100000,
+        "direction": "udhaar",
+        "createdAt": "2026-12-20T12:00:00Z",
+        "note": "Test"
+      },
+      {
+        "id": "saleS",
+        "customerId": "S",
+        "amountPaise": 100000,
+        "direction": "udhaar",
+        "createdAt": "2026-12-20T12:00:00Z",
+        "note": "Test"
+      },
+      {
+        "id": "saleG",
+        "customerId": "G",
+        "amountPaise": 100000,
+        "direction": "udhaar",
+        "createdAt": "2026-12-20T12:00:00Z",
+        "note": "Test"
+      }
+    ],
+    "runs": []
+  },
+  "extraAliasesForGuidedOnly": {
+    "S": [
+      "Sharma",
+      "शर्मा"
+    ],
+    "G": [
+      "Gupta",
+      "गुप्ता"
+    ]
+  },
+  "notes": [
+    "Cases 1–20 cover stress inputs. Cases 21–32 have extra guided aliases. Cases 33–56 add collection scenarios. All are synthetic.",
+    "Compare expected fields with observed fields. For an expected clarification, ignore the specific reason when scoring. No posting in the research ledger maps to a safe clarification in case 51.",
+    "A proposal is a review draft. No transaction in this suite was committed. No speech accuracy or deployment readiness follows from these numbers.",
+    "Preserve these expectations for benchmarking. A restricted single-entry UI may intentionally hold complex inputs. Record that result separately. Never bypass confirmation to pass a test."
+  ],
+  "summary": {
+    "total": 56,
+    "classifications": {
+      "Wrong proposal": 4,
+      "Match": 37,
+      "Clarification": 15
+    },
+    "wrongProposalCases": [
+      1,
+      50,
+      53,
+      54
+    ]
+  },
+  "cases": [
+    {
+      "id": 1,
+      "group": "Single",
+      "input": "Ramesh ko 2 kilo chini aur 1 tel diya, ₹340 udhaar likh do",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 100
+          },
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "status": "Wrong proposal"
+    },
+    {
+      "id": 2,
+      "group": "Single",
+      "input": "Ramesh ko 340 rupaye udhaar diya",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 3,
+      "group": "Single",
+      "input": "रमेश को तीन सौ चालीस रुपये उधार दिया",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 4,
+      "group": "Single",
+      "input": "Ramesh ne do sau rupaye jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 5,
+      "group": "Single",
+      "input": "रमेश ने ₹200 दिए",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 6,
+      "group": "Single",
+      "input": "Ramesh se 200 cash mila",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 7,
+      "group": "Single",
+      "input": "Sharma Store ko 850 ka maal udhar diya",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 85000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 8,
+      "group": "Single",
+      "input": "शर्मा स्टोर से पांच सौ रुपये मिले",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 9,
+      "group": "Single",
+      "input": "Sharma Store ne UPI se 500 bheje",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 10,
+      "group": "Single",
+      "input": "Gupta Ji ne dhai sau jama kiya",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 11,
+      "group": "Single",
+      "input": "Gupta Ji ko 12 packet namkeen 480 rupaye udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 48000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 12,
+      "group": "Single",
+      "input": "गुप्ता जी को चार सौ अस्सी का सामान उधार दिया",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 48000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 13,
+      "group": "Mixed",
+      "input": "Ramesh ko 800 ka maal diya, 300 jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 80000
+          },
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 30000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 80000
+          },
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 30000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 14,
+      "group": "Mixed",
+      "input": "Sharma Store ko 1200 ka maal diya aur 700 cash mila",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 120000
+          },
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 70000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 15,
+      "group": "Mixed",
+      "input": "रमेश को 900 का सामान उधार दिया और रमेश ने 400 जमा किए",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 90000
+          },
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 40000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 90000
+          },
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 40000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 16,
+      "group": "Mixed",
+      "input": "Gupta Ji ne 600 ka saman liya usme se 250 de diye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 60000
+          },
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 17,
+      "group": "Hold",
+      "input": "Ramesh kal 500 dega",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "unsupported_date"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 18,
+      "group": "Hold",
+      "input": "शर्मा स्टोर ने 200 का माल वापस किया",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "goods_return"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 19,
+      "group": "Hold",
+      "input": "Gupta Ji ne 300 nahi diye",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "negation"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 20,
+      "group": "Hold",
+      "input": "Ramesh ko 450 ya 540 udhar diya",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "ambiguous_amount"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 21,
+      "group": "Guided",
+      "input": "Ramesh ko 340 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 22,
+      "group": "Guided",
+      "input": "रमेश को 340 उधार",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 34000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 23,
+      "group": "Guided",
+      "input": "Ramesh ne 200 jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 24,
+      "group": "Guided",
+      "input": "रमेश ने दो सौ जमा किए",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 25,
+      "group": "Guided",
+      "input": "Sharma ko 850 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 85000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 85000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 26,
+      "group": "Guided",
+      "input": "शर्मा को आठ सौ पचास उधार",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 85000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 85000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 27,
+      "group": "Guided",
+      "input": "Sharma ne 500 jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 28,
+      "group": "Guided",
+      "input": "शर्मा ने पांच सौ जमा किए",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 29,
+      "group": "Guided",
+      "input": "Gupta ko 480 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 48000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 48000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 30,
+      "group": "Guided",
+      "input": "गुप्ता को 480 उधार",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 48000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 48000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 31,
+      "group": "Guided",
+      "input": "Gupta ne dhai sau jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 32,
+      "group": "Guided",
+      "input": "गुप्ता ने ढाई सौ जमा किए",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 33,
+      "group": "Clean",
+      "input": "Ramesh ko 950 ka maal udhaar diya",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 95000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 95000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 34,
+      "group": "Clean",
+      "input": "रमेश ने डेढ़ सौ रुपये जमा किये",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 15000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 15000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 35,
+      "group": "Clean",
+      "input": "Ramesh ne 450 cash diya",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 45000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 45000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 36,
+      "group": "Clean",
+      "input": "Ramesh se 250 UPI se mila",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 37,
+      "group": "Clean",
+      "input": "रमेश को १२०० रुपये उधार",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 120000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 120000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 38,
+      "group": "Clean",
+      "input": "Ramesh ne 99.50 jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 9950
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 9950
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 39,
+      "group": "Names",
+      "input": "Sharma Store ko 450 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 45000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 40,
+      "group": "Names",
+      "input": "शर्मा स्टोर ने 250 जमा किये",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 41,
+      "group": "Names",
+      "input": "Gupta Ji ko 500 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 50000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 42,
+      "group": "Names",
+      "input": "गुप्ता जी ने 200 जमा किए",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "G",
+            "direction": "payment",
+            "amountPaise": 20000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 43,
+      "group": "Names",
+      "input": "Sharma Store ko 140 udhaar aur Gupta Ji ko 160 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "S",
+            "direction": "udhaar",
+            "amountPaise": 14000
+          },
+          {
+            "customerId": "G",
+            "direction": "udhaar",
+            "amountPaise": 16000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 44,
+      "group": "Names",
+      "input": "Ramesh ne 150 diye aur Sharma Store ne 300 diye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 15000
+          },
+          {
+            "customerId": "S",
+            "direction": "payment",
+            "amountPaise": 30000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Clarification"
+    },
+    {
+      "id": 45,
+      "group": "Intent",
+      "input": "Ramesh ne bola 500 kal dega",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "unsupported_date"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 46,
+      "group": "Intent",
+      "input": "Ramesh 250 shaam ko dega",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "multiple_customers"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 47,
+      "group": "Intent",
+      "input": "रमेश ने कहा कल 500 देगा",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "unsupported_date"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 48,
+      "group": "Intent",
+      "input": "Ramesh ne 400 jama nahi kiye",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "negation"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 49,
+      "group": "Intent",
+      "input": "Ramesh ne 200 dene ka vaada kiya",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "ambiguous_direction"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 50,
+      "group": "Intent",
+      "input": "Ramesh ne 300 ka UPI screenshot bheja payment pending hai",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 30000
+          }
+        ]
+      },
+      "status": "Wrong proposal"
+    },
+    {
+      "id": 51,
+      "group": "Balance",
+      "input": "Ramesh ka 500 purana baki hai",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "ambiguous_direction"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 52,
+      "group": "Balance",
+      "input": "Ramesh ko 3 packet tel diya, 270 rupaye udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 27000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 27000
+          }
+        ]
+      },
+      "status": "Match"
+    },
+    {
+      "id": 53,
+      "group": "Balance",
+      "input": "Ramesh ko 1 tel diya, 130 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 13000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 100
+          },
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 13000
+          }
+        ]
+      },
+      "status": "Wrong proposal"
+    },
+    {
+      "id": 54,
+      "group": "Balance",
+      "input": "Ramesh ko 2 kilo chawal aur 1 dabba ghee diya, 540 udhaar",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 54000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 100
+          },
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 54000
+          }
+        ]
+      },
+      "status": "Wrong proposal"
+    },
+    {
+      "id": 55,
+      "group": "Balance",
+      "input": "Ramesh ne 180 ka maal wapas kiya",
+      "expected": {
+        "kind": "clarify"
+      },
+      "observed": {
+        "kind": "clarify",
+        "reason": "goods_return"
+      },
+      "status": "Match"
+    },
+    {
+      "id": 56,
+      "group": "Balance",
+      "input": "Ramesh ko 600 ka maal diya aur Ramesh ne 250 jama kiye",
+      "expected": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 60000
+          },
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "observed": {
+        "kind": "confirm",
+        "proposals": [
+          {
+            "customerId": "R",
+            "direction": "udhaar",
+            "amountPaise": 60000
+          },
+          {
+            "customerId": "R",
+            "direction": "payment",
+            "amountPaise": 25000
+          }
+        ]
+      },
+      "status": "Match"
+    }
+  ]
+}
