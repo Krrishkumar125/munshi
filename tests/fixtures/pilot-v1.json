@@ -1,0 +1,23 @@
+{
+  "shopName": "Sample Kirana",
+  "exportedAt": "2026-12-18T02:00:00.000Z",
+  "totalOutstandingInr": 640,
+  "balances": [
+    { "customer": "Ramesh Station", "balanceInr": 640 },
+    { "customer": "Ramesh Market", "balanceInr": -60 }
+  ],
+  "ledger": {
+    "version": 1, "shopName": "Sample Kirana", "language": "hinglish",
+    "customers": [
+      {"id":"station","name":"Ramesh Station","aliases":["रमेश स्टेशन"],"createdAt":"2026-12-01T00:00:00Z"},
+      {"id":"market","name":"Ramesh Market","aliases":["रमेश मार्केट"],"createdAt":"2026-12-01T00:00:00Z"}
+    ],
+    "entries": [
+      {"id":"one","customerId":"station","direction":"udhaar","amountPaise":50000,"createdAt":"2026-12-10T12:20:00Z","note":"PRIVATE_RAW"},
+      {"id":"two","customerId":"station","direction":"udhaar","amountPaise":34000,"createdAt":"2026-12-15T10:00:00Z","note":""},
+      {"id":"three","customerId":"station","direction":"payment","amountPaise":20000,"createdAt":"2026-12-15T18:29:59Z","note":""},
+      {"id":"four","customerId":"market","direction":"payment","amountPaise":6000,"createdAt":"2026-12-15T18:30:00Z","note":"PRIVATE_NOTE"}
+    ],
+    "runs":[{"input":"PRIVATE_RUN"}]
+  }
+}
