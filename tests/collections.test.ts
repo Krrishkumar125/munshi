@@ -51,7 +51,8 @@ describe("weekly list from the current ledger", () => {
     const date = addDays(today, 7);
     b.accounts[0].follow!.date = addDays(today, 6);
     b.accounts[3].follow!.date = date;
-    expect(list(b).amount).toBe(189000);
+    expect(list(b)).toMatchObject({ amount: 189000, later: 1, latest: date });
+    expect(list(b, { query: "Station" }).later).toBe(0);
     expect(list(b, { horizon: "custom", through: date }).amount).toBe(221000);
     expect(list(b, { horizon: "custom", through: "2026-02-30" })).toMatchObject({
       valid: false,

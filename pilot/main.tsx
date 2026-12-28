@@ -35,7 +35,7 @@ import { matches } from "../src/pilot/collections";
 import "./style.css";
 import "./collections.css";
 
-type View = "profile" | "add" | "files" | "note" | "slip" | { kind: Kind; old?: Movement } | null;
+type View = "profile" | "add" | "files" | "note" | "promise" | "slip" | { kind: Kind; old?: Movement } | null;
 const listRequested = () => offerEnabled && ["#collections", "#collections/account"].includes(location.hash);
 
 function App() {
@@ -615,7 +615,7 @@ function App() {
               setScreen("detail");
               jump(id);
               window.scrollTo(0, 0);
-              open(edit ? "note" : null);
+              open(edit);
               if (!edit) requestAnimationFrame(() => back.current?.focus({ preventScroll: true }));
             }}
           />
@@ -639,7 +639,9 @@ function App() {
       )}
       {current && view === "profile" && <Add p={p} initial={current.name} existing={current} />}
       {view === "files" && <Files p={p} />}
-      {current && view === "note" && <Follow p={p} a={display(current)} />}
+      {current && (view === "note" || view === "promise") && (
+        <Follow p={p} a={display(current)} schedule={view === "promise"} />
+      )}
       {current && view === "slip" && <Statement p={p} a={current} today={today} />}
       {current && view && typeof view === "object" && (
         <Entry p={p} a={display(current)} initial={view.kind} balance={balance} old={view.old} />

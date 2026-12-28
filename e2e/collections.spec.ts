@@ -239,3 +239,35 @@ test("restored shops do not inherit demos, long lists restore scroll, focus and 
   await page.locator(".weekly-entry").click();
   await expect(total(page)).toHaveText("₹2,210");
 });
+
+test("plan from a private note and find a promise outside this week without sending early", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-28T10:00:00Z"));
+  await page.goto(pilot);
+  await page.locator(".row").filter({ hasText: "Station" }).click();
+  await page.locator(".private").click();
+  await btn(page, "Niji note").click();
+  await page.getByLabel("Apne liye likhein").fill("private context");
+  await btn(page, "Note rakhein").click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.goto(demo);
+  await btn(page, "Demo shuru karein").click();
+  await btn(page, "Tareekh tay karein").click();
+  await page.getByLabel("Graahak khojein").fill("Station");
+  await btn(page, "Tareekh chunein").click();
+  await expect(page.getByLabel("Apne liye likhein")).toHaveValue("private context");
+  await page.getByLabel(/Vaade ki tareekh/).fill("2027-01-16");
+  await btn(page, "Note rakhein").click();
+  await btn(page, "Vaapas").click();
+  await group(page, "Vaade").click();
+  await expect(total(page)).toHaveText("₹0");
+  await expect(page.locator(".see-later")).toContainText("1");
+  await page.locator(".see-later").click();
+  await expect(page.getByLabel("Kab tak")).toHaveValue("2027-01-16");
+  await expect(total(page)).toHaveText("₹640");
+  await expect(page.locator(".remind")).toHaveCount(0);
+  await expect(page.locator(".c-list")).not.toContainText("private context");
+  await btn(page, "Badlein").click();
+  await expect(page.getByLabel("Apne liye likhein")).toHaveValue("private context");
+});

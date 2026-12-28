@@ -22,7 +22,7 @@ Run `npm ci` and `npm run pilot` from the repository root. Use [the local pilot]
 
 ## Roll back the list
 
-Stop the preview, run `VITE_COLLECTIONS=off npm run pilot` and open the same local origin. Close all pilot tabs after the new service worker downloads, then reopen online so the updated shell can take over. Verify that the **Vasooli** link is gone, that `#collections` opens the ledger and that totals, statements and backup still work. Do not clear site data. The ledger schema stays at v2. A normal `npm run pilot` build restores the entry point. A cached offline copy can keep the previous interface until it updates.
+Stop the preview, run `VITE_COLLECTIONS=off npm run pilot` and open the same local origin. Close all pilot tabs after the new service worker downloads. Wait a few seconds before reopening online so the updated shell can take over. Reopening immediately can still show the previous version. Verify that the **Vasooli** link is gone, that `#collections` opens the ledger and that totals, statements and backup still work. Do not clear site data. The ledger schema stays at v2. A normal `npm run pilot` build restores the entry point. A cached offline copy can keep the previous interface until it updates.
 
 ## Measure only a real, separately approved trial
 

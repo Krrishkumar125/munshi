@@ -71,6 +71,8 @@ export function collections(book: Book, today: string, filter: Filter) {
   const totals = audit(book);
   const counts = { scheduled: 0, undated: 0, held: 0 };
   const rows: Item[] = [];
+  let later = 0;
+  let latest = through;
   let amount = 0;
   book.accounts.forEach((person, i) => {
     const { balance } = totals.accounts[i];
@@ -79,7 +81,12 @@ export function collections(book: Book, today: string, filter: Filter) {
     const date = f?.state === "promise" ? f.date : undefined;
     const group: Group =
       f?.state === "dispute" || f?.state === "paused" ? "held" : date ? "scheduled" : "undated";
-    if (date && (!valid || date > through)) return;
+    if (date && !valid) return;
+    if (date && date > through) {
+      later++;
+      if (date > latest) latest = date;
+      return;
+    }
     counts[group]++;
     if (group !== filter.group) return;
     amount += balance;
@@ -91,7 +98,7 @@ export function collections(book: Book, today: string, filter: Filter) {
       a.person.name.localeCompare(b.person.name, "hi") ||
       a.person.label.localeCompare(b.person.label, "hi"),
   );
-  return { through, valid, rows, counts, amount };
+  return { through, valid, rows, counts, amount, later, latest };
 }
 
 // Build the one public message from the chosen ID, never from visible row text.

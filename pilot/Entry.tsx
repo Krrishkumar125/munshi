@@ -384,10 +384,12 @@ export function Add({ p, initial, existing }: { p: Props; initial: string; exist
   );
 }
 
-export function Follow({ p, a }: { p: Props; a: Account }) {
+export function Follow({ p, a, schedule }: { p: Props; a: Account; schedule: boolean }) {
   const { t } = p;
   const [token] = useState(() => makeId("note"));
-  const [state, setState] = useState<FollowUp["state"]>(a.follow?.state ?? "promise");
+  const [state, setState] = useState<FollowUp["state"]>(
+    schedule ? "promise" : (a.follow?.state ?? "promise"),
+  );
   const [day, setDay] = useState(a.follow?.date ?? "");
   const [invalidInput, setInvalidInput] = useState(false);
   const today = shopDay();

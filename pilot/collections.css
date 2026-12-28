@@ -53,6 +53,7 @@
 .c-help { color:var(--muted);font-size:14px;margin:14px 4px 0 }
 .c-list { padding:18px 26px 12px }
 .c-list .search { margin:0 }
+.see-later { width:100%;margin:6px 0 12px;color:var(--forest);font-size:14px }
 .list-title { padding:22px 0 12px;border-bottom:1px solid var(--rule) }
 .list-title h2 { font-size:20px }
 .c-row { padding:14px 0 17px }

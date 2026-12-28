@@ -151,7 +151,7 @@ type ListProps = {
   p: Props;
   today: string;
   hidden: boolean;
-  openAccount: (id: string, edit: boolean) => void;
+  openAccount: (id: string, edit: "note" | "promise" | null) => void;
 };
 export function Collections({ p, today, hidden, openAccount }: ListProps) {
   const { snap, t } = p;
@@ -174,8 +174,9 @@ export function Collections({ p, today, hidden, openAccount }: ListProps) {
   }, [hidden, active]);
   if (!pass || !active) return hidden ? null : <PassIntro p={p} today={today} />;
   const expiry = date(addDays(pass.start, daysPerPass - 1), t, true);
-  const { counts, rows, amount, through, valid } = collections(book, today, filter);
+  const { counts, rows, amount, through, valid, later, latest } = collections(book, today, filter);
   const group = filter.group;
+  const hasLater = group === "scheduled" && later > 0;
   const line = preview ? reminder(book, preview, today, t) : undefined;
   const patch = (change: Partial<Filter>) => setFilter((f) => ({ ...f, ...change }));
   const categories: Record<Group, string> = {
@@ -187,7 +188,7 @@ export function Collections({ p, today, hidden, openAccount }: ListProps) {
   const label = t("In khaaton ka kul baaki", "इन खातों का कुल बकाया");
   function go(button: HTMLButtonElement, id: string, edit = false) {
     last.current = { top: window.scrollY, button };
-    openAccount(id, edit);
+    openAccount(id, !edit ? null : group === "held" ? "note" : "promise");
   }
   return (
     <div hidden={hidden}>
@@ -291,15 +292,15 @@ export function Collections({ p, today, hidden, openAccount }: ListProps) {
             <div className="empty">
               <I name={filter.query ? "search" : "calendar"} n={28} />
               <h3>
-                {filter.query
-                  ? t("Naam nahi mila", "नाम नहीं मिला")
+                {filter.query && !hasLater
+                  ? t("Is soochi mein naam nahi mila", "इस सूची में नाम नहीं मिला")
                   : group === "held"
                     ? t("Koi khata ruka nahi hai", "कोई खाता रुका नहीं है")
                     : group === "undated"
                       ? t("Koi tareekh baaki nahi", "कोई तारीख़ बाकी नहीं")
                       : t("Is tareekh tak koi vaada nahi", "इस तारीख़ तक कोई वादा नहीं")}
               </h3>
-              {filter.query ? (
+              {hasLater ? null : filter.query ? (
                 <button onClick={() => patch({ query: "" })}>{t("Khoj hataayein", "खोज हटाएँ")}</button>
               ) : group === "scheduled" && counts.undated > 0 ? (
                 <button onClick={() => patch({ group: "undated" })}>
@@ -349,6 +350,12 @@ export function Collections({ p, today, hidden, openAccount }: ListProps) {
                 </article>
               );
             })
+          )}
+          {hasLater && (
+            <button className="see-later" onClick={() => patch({ horizon: "custom", through: latest })}>
+              <I name="calendar" n={17} />
+              {t("Aage ke vaade bhi dekhein", "आगे के वादे भी देखें")} · {later}
+            </button>
           )}
         </section>
       </div>
