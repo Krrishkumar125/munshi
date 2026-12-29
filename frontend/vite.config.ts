@@ -25,8 +25,12 @@ export function offlineShell(html = new URL("./index.html", import.meta.url), sh
     apply: "build",
     enforce: "post",
     generateBundle(_, bundle) {
+      const licenses = ["dm-sans", "noto-sans-devanagari"].map((family) =>
+        readFileSync(new URL("../node_modules/@fontsource-variable/" + family + "/LICENSE", import.meta.url), "utf8")
+      );
+      this.emitFile({ type: "asset", fileName: "font-licenses.txt", source: licenses.join("\n") });
       // Use the emitted filenames so every deployed build caches the right assets.
-      const shell = Object.keys(bundle).filter((name) => /\.(html|js|css)$/.test(name));
+      const shell = Object.keys(bundle).filter((name) => /\.(html|js|css|webp|woff2)$/.test(name));
       const extra = shop ? ["munshi.webmanifest", "munshi-icon.svg", "munshi-192.png", "munshi-512.png"] : [];
       shell.push(...extra);
       const worker = readFileSync(new URL("./offline.js", import.meta.url), "utf8");

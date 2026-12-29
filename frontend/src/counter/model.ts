@@ -19,7 +19,7 @@ import {
 } from "../../../src/core/index.js";
 
 // Only this practice book is ever opened in Counter. No agent settings or prior notes.
-export const counterKey = "munshi:practice:v1";
+export { counterKey } from "../routes.js";
 export const trials = { A: 500, B: 600, C: 700 } as const;
 export function practiceBook(now = new Date(), trial: keyof typeof trials = "A"): Ledger {
   const data = emptyLedger("Sharma Kirana", "hinglish");

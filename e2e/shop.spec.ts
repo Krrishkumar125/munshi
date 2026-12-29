@@ -23,7 +23,7 @@ test("public route, same-name choice, offline receipts and isolated demo reset",
     if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== "http://127.0.0.1:4173")
       external.push(req.url());
   });
-  await page.goto("/");
+  await page.goto("/#counter");
   await page.locator(".k-shop-demo").click();
   await expect(page).toHaveURL(/dukaan\.html$/);
   await expect(page.locator(".total")).toContainText("₹3,880");

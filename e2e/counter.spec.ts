@@ -19,7 +19,7 @@ test("paired task A: correct the draft, hold a screenshot, catch the repeat and 
   page,
   context,
 }) => {
-  await page.goto("/");
+  await page.goto("/#counter");
   await checkWidth(page);
   const search = page.getByLabel("Naam se khojein");
   await search.fill("Ramesh");
@@ -230,10 +230,10 @@ test("unsupported microphone, scrolling and focus survive a round trip", async (
   });
   await page.setViewportSize({ width: 365, height: 640 });
   await page.goto("/#counter");
-  const list = page.locator(".k-list");
-  const position = await list.evaluate((e) => {
-    e.scrollTop = e.scrollHeight;
-    return e.scrollTop;
+  // The phone directory now scrolls with the page, without a second scrollbar.
+  const position = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return window.scrollY;
   });
   expect(position).toBeGreaterThan(0);
   await select(page, "Vikram");
@@ -244,7 +244,7 @@ test("unsupported microphone, scrolling and focus survive a round trip", async (
   await button(page, "Pakka karein").click();
   await button(page, "Vaapas").click();
   await expect(page.locator(".k-row").last()).toBeFocused();
-  expect(await list.evaluate((e) => e.scrollTop)).toBe(position);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(position);
   await expect(page.locator(".k-row").last()).toContainText("₹20");
 });
 

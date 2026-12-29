@@ -1,6 +1,6 @@
 import { parseLedger, type Lang, type Ledger } from "../../src/core/index.js";
 
-const LEDGER_KEY = "munshi:v1:ledger";
+import { classicKey as LEDGER_KEY } from "./routes";
 const SETTINGS_KEY = "munshi:v1:settings";
 
 export interface Settings {

@@ -2,7 +2,9 @@
 
 ## Phase 4 · Dukaan
 
-Open **Dukaan demo** from [Practice khata](https://krrishkumar125.github.io/munshi/#counter) once deployed. Try “रमेश को ३४० उधार”, choose the right Ramesh and review the balance before confirming. Ask about a balance, check a day's receipts against cash and UPI, correct a figure or print a single customer's statement. Use fictional data only.
+Open [Dukaan demo](https://krrishkumar125.github.io/munshi/dukaan.html). Tap **Bolein ya likhein**, try “रमेश को ३४० उधार”, choose the right Ramesh and review the balance before confirming. Ask “आज कितने पैसे मिले?” to check today’s receipts without making an entry. Use fictional data only.
+
+New visitors start in Dukaan. The root keeps returning Classic owners in Classic and saved Practice users in Practice. The three books have independent balances. Use **Menu** in Dukaan to open [Practice khata](https://krrishkumar125.github.io/munshi/#counter) or [Classic](https://krrishkumar125.github.io/munshi/#classic). No ledger is migrated or merged.
 
 For the offline build run `npm ci`, `npm run build:frontend` and `npx vite preview --config frontend/vite.config.ts --host 127.0.0.1 --port 4173`. Open [Dukaan](http://127.0.0.1:4173/dukaan.html). [Walkthrough, competitive comparison and field checks](docs/phase-4.md).
 

@@ -1,32 +1,14 @@
-import { StrictMode, useSyncExternalStore } from "react";
-import { createRoot } from "react-dom/client";
-import App from "./App";
-import "./styles.css";
-import { Counter } from "./counter/Counter";
+import { homeView } from "./routes";
 
-function subscribe(onChange: () => void) {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
+// Enter the full demo with its own restrictive document policy. replace avoids
+// an extra stop in browser history. Only load the legacy UI for its own routes.
+function route() {
+  const view = homeView(location.hash, (key) => localStorage.getItem(key));
+  if (view === "dukaan" || view === "collections") {
+    location.replace("./dukaan.html" + (view === "collections" ? "#collections" : ""));
+    return;
+  }
+  void import("./legacy").then(({ renderBook }) => renderBook(view));
 }
-
-// Keep returning owners on their original ledger, including its recovery UI.
-function initialView() {
-  if (window.location.hash === "#counter") return true;
-  if (window.location.hash === "#classic") return false;
-  try { return localStorage.getItem("munshi:v1:ledger") === null; }
-  catch { return false; }
-}
-function Root() {
-  const practice = useSyncExternalStore(subscribe, initialView);
-  return practice ? <Counter/> : <App/>;
-}
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode><Root /></StrictMode>,
-);
-
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {
-    console.warn("Offline reload is unavailable in this browser.");
-  });
-}
+window.addEventListener("hashchange", route);
+route();

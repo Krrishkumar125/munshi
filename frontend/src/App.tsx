@@ -5,6 +5,7 @@ import {
   type AgentRun, type EntryOverride, type EvalReport, type Lang, type Ledger, type Proposal,
 } from "../../src/core/index.js";
 import { runClientAgent, checkHealth } from "./agentClient";
+import { Logo } from "./counter/Art";
 import { AiTab } from "./AiTab";
 import { ClarifyCard, ConfirmCard, CopyButton, Modal, PlanAndTrace, ReminderList } from "./components";
 import { STRINGS } from "./i18n";
@@ -178,14 +179,15 @@ export default function App() {
     <div className="app">
       <header className="top">
         <div className="brand">
-          <svg className="book" viewBox="0 0 54 54" width="48" height="48" aria-hidden="true"><rect width="54" height="54" rx="15" fill="#124a3f"/><path d="M12 14q8-3 15 2 8-5 15-2v25q-8-3-15 2-7-5-15-2Z" fill="#fff6dc"/><path d="M27 16v25" stroke="#124a3f" strokeWidth="2"/><path d="M33 10h5v16l-2.5-2-2.5 2Z" fill="#e77d42"/></svg>
+          <Logo />
           <div>
             <h1>Munshi</h1>
+            <div className="classic-mode">Classic · <a href="#counter">{hi ? "अभ्यास खाता" : "Practice khata"}</a></div>
             <div className="tagline">{t.tagline}</div>
           </div>
         </div>
         <div className="shop">
-          <a className="counterLink" href="#counter">{hi ? "काउंटर का अभ्यास" : "Try the practice counter"} →</a>
+          <a className="counterLink" href="./dukaan.html">{hi ? "दुकान डेमो" : "Dukaan demo"} →</a>
           <div className="shopname">{ledger.shopName}</div>
           <div className="muted">{settings.backendUrl ? "Connected mode" : hi ? "इस डिवाइस पर" : "On this device"}</div>
         </div>

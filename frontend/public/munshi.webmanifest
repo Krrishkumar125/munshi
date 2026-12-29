@@ -6,8 +6,8 @@
   "start_url": "./dukaan.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f6ef",
-  "theme_color": "#104f44",
+  "background_color": "#f4f6fc",
+  "theme_color": "#1938af",
   "icons": [
     { "src": "./munshi-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "./munshi-512.png", "sizes": "512x512", "type": "image/png" },

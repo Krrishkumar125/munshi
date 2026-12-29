@@ -23,6 +23,8 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "6.0.1",
+    "@fontsource-variable/noto-sans-devanagari": "6.0.0",
     "express": "^4.22.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

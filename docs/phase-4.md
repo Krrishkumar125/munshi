@@ -6,7 +6,11 @@ Dukaan brings entry, corrections, the weekly list, statements and a closing chec
 
 ## Try a complete day
 
-Use Node 22. Run `npm ci`, `npm run build:frontend` and `npx vite preview --config frontend/vite.config.ts --host 127.0.0.1 --port 4173`. Open [Dukaan locally](http://127.0.0.1:4173/dukaan.html). On Pages after deployment, open **Dukaan demo** in the [Practice counter](https://krrishkumar125.github.io/munshi/#counter). Use **Menu → Phir se shuru karein** for a fresh demo. The second confirmation clears only Dukaan changes and the optional demo pass.
+Use Node 22. Run `npm ci`, `npm run build:frontend` and `npx vite preview --config frontend/vite.config.ts --host 127.0.0.1 --port 4173`. Open [Dukaan locally](http://127.0.0.1:4173/dukaan.html) or [on Pages](https://krrishkumar125.github.io/munshi/dukaan.html). Use **Menu → Phir se shuru karein** for a fresh demo. The second confirmation clears only Dukaan changes and the optional demo pass.
+
+On phones the navigation sits at the bottom. **Khata** shows the directory. Search for a name and private label in either order, even across scripts for sample accounts. **Baaki**, **Advance** and **Saaf** filter the results. The figures at the top always cover the whole book. **Poora baaki** fills a payment amount. Check the balance preview and confirm receipt separately. Back returns to the directory without putting a customer ID in the address.
+
+Try “Kul baaki kitna hai?”, “कुल एडवांस कितना है?”, “आज कितने पैसे मिले?” or “Aaj kitna udhaar diya?”. These four shop-wide questions use the stored balances and the same Indian calendar day as the report. They cannot create an entry. Today's receipts exclude opening balances. A correction updates the original business day.
 
 | Step | Expected result in a fresh demo |
 | --- | --- |

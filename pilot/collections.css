@@ -1,9 +1,6 @@
 /* The optional weekly view shares the pilot's tokens and account controls. */
-.weekly-entry,.to-books,.skip-pass,.c-eyebrow,.pass-body li,.c-time { display:flex;align-items:center;gap:7px }
-.weekly-entry,.to-books,.skip-pass,.c-list a { text-decoration:none;color:var(--forest);font-weight:650;min-height:44px }
-.weekly-entry.tag { top:10px;right:11px;gap:4px;padding:6px 11px;font-size:14px;color:#613805;background:#ffdc97;border-radius:14px }
-.hero:has(.weekly-entry) .shop { margin-right:99px }
-.to-books { width:max-content;min-height:40px;padding:0 4px;margin:-6px 0 8px;font-size:15px }
+.skip-pass,.c-eyebrow,.pass-body li,.c-time { display:flex;align-items:center;gap:7px }
+.skip-pass,.c-list a { text-decoration:none;color:var(--forest);font-weight:650;min-height:44px }
 .from-list .directory { display:none }
 .from-list .workspace { display:block;max-width:740px;margin:auto }
 .from-list .icon.back { display:inline-flex }
@@ -14,18 +11,18 @@
   background:repeating-radial-gradient(ellipse at 105% 110%,transparent 0 29px,#ffffff10 30px,transparent 31px),var(--forest);
 }
 .pass-cover { padding:36px 38px;display:flex;flex-direction:column;justify-content:center }
-.c-eyebrow { font-weight:600;color:#d7ede2;overflow-wrap:anywhere }
+.c-eyebrow { font-weight:600;color:#dadeff;overflow-wrap:anywhere }
 .pass-cover .calendar-art { width:50%;margin:32px auto }
 .pass-cover h1 { font-size:clamp(30px,3vw,39px);letter-spacing:-.04em }
-.pass-cover p { margin-top:10px;color:#ecf7f2;font-size:17px;line-height:1.55 }
+.pass-cover p { margin-top:10px;color:#edf1ff;font-size:17px;line-height:1.55 }
 .pass-body { padding:36px;align-self:center }
 .pass-body h2 { font-size:26px;letter-spacing:-.5px }
 .c-dates { color:var(--muted);margin:5px 0 19px }
 .pass-body ul { padding:0;display:grid;gap:14px;margin-bottom:23px }
 .pass-body li { gap:12px;font-weight:550 }
 .pass-body li svg { color:var(--green) }
-.demo-terms { border-radius:14px;padding:15px 18px;background:#f1f6ec;font-size:15px }
-.demo-terms p { margin-top:6px;font-size:14px;color:#475e56 }
+.demo-terms { border-radius:14px;padding:15px 18px;background:#f1f5ff;font-size:15px }
+.demo-terms p { margin-top:6px;font-size:14px;color:#46547a }
 .skip-pass { justify-content:center;margin:6px auto 2px }
 .pass-body small { text-align:center }
 .c-expired { color:#814318;margin-bottom:14px;font-weight:650 }
@@ -33,7 +30,7 @@
 .c-heading h1 { font-size:31px;letter-spacing:-.7px }
 .c-heading h1:focus { outline:none }
 .c-heading small { font-size:15px;overflow-wrap:anywhere;margin-top:4px }
-.expiry { color:var(--forest);font-size:14px;border-radius:22px;flex:none;background:#f2f6ed }
+.expiry { color:var(--forest);font-size:14px;border-radius:22px;flex:none;background:#f3f5ff }
 .c-board { display:grid;grid-template-columns:minmax(310px,1fr) minmax(0,1.85fr);gap:22px;align-items:start }
 .c-tools { position:sticky;top:12px;overflow:hidden }
 .c-summary { padding:25px 22px }
@@ -45,7 +42,7 @@
 .c-controls { padding:14px 18px 20px }
 .c-groups { display:grid;gap:5px }
 .c-groups button { justify-content:start;text-align:left;border:0;min-height:52px;gap:12px;padding:9px 13px }
-.c-groups button[aria-pressed=true] { background:#e6f2e9;color:var(--forest) }
+.c-groups button[aria-pressed=true] { background:#e9eeff;color:var(--forest) }
 .c-groups b { margin-left:auto;min-width:25px;font-size:14px;border-radius:10px;text-align:center;background:var(--soft);padding:2px 7px }
 .c-groups [aria-pressed=true] b { background:var(--forest);color:white }
 .c-horizon { border-radius:13px }
@@ -78,7 +75,6 @@
   .pass-cover,.pass-body { padding:24px }
 }
 @media(max-width:760px){
-  .to-books { margin:-7px 0 3px }
   .c-board,.pass-card { display:block }
   .pass-card { margin-top:4px }
   .pass-cover { padding:19px 21px }
@@ -123,7 +119,6 @@
   .row-meta button,.c-time { font-size:13px;gap:5px }
 }
 @media(max-width:360px){
-  .weekly-entry.tag { top:8px;padding-inline:7px;font-size:13px }
   .c-heading h1 { font-size:21px }
   .expiry svg { display:none }
   .pass-cover,.pass-body { padding:15px }
