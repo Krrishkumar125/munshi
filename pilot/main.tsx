@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayLanguage } from "../frontend/src/useDisplayLanguage";
 import { Daybook } from "./Daybook";
 import { QuickEntry } from "./Capture";
@@ -7,7 +7,6 @@ import {
   audit,
   history,
   shopDay,
-  keyName,
   sampleHindi,
   opening,
   LedgerError,
@@ -19,7 +18,6 @@ import { openPilot, Recovery, type Pilot, type Snapshot, type Change } from "../
 import {
   Logo,
   I,
-  Storefront,
   Person,
   Avatar,
   Notice,
@@ -34,10 +32,13 @@ import {
 import { Entry, Follow, Add } from "./Entry";
 import { Files, Rescue, Statement } from "./Files";
 import { Collections, offerEnabled } from "./Collections";
-import { matches } from "../src/pilot/collections";
+import { directory, findRows, type BalanceGroup } from "../src/pilot/directory";
+import { Overview, BalanceTabs } from "./Overview";
+import "../frontend/src/assets/type.css";
 import "./style.css";
 import "./collections.css";
 import "./shop.css";
+import "./dashboard.css";
 
 type View =
   | "report"
@@ -62,6 +63,8 @@ export function App({ practice }: { practice: boolean }) {
   const [inside, setInside] = useState(false);
   const [screen, setScreen] = useState<"home" | "list" | "detail">(() => (listRequested() ? "list" : "home"));
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<BalanceGroup>("all");
+  const index = useMemo(() => snapshot && directory(snapshot.book), [snapshot?.book]);
   const [view, panel] = useState<View>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -75,11 +78,14 @@ export function App({ practice }: { practice: boolean }) {
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<HTMLButtonElement | null>(null);
   const scroll = useRef(0);
+  const pageTop = useRef(0);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // No customer ID enters browser history. Reload and forward navigation
     // without a selection fall back to a usable list.
     const normalise = () => {
+      if (location.hash === "#account")
+        window.history.replaceState(null, "", location.pathname + location.search);
       if (offerEnabled && location.hash === "#collections/account")
         window.history.replaceState(null, "", "#collections");
     };
@@ -91,7 +97,8 @@ export function App({ practice }: { practice: boolean }) {
       panel(null);
       if (latest.current) setError(null);
       setNotice("");
-      window.scrollTo(0, 0);
+      if (last.current && !listRequested()) restoreList();
+      else window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
@@ -180,7 +187,24 @@ export function App({ practice }: { practice: boolean }) {
     setError(null);
     setNotice("");
   };
+  function restoreList() {
+    requestAnimationFrame(() => {
+      if (list.current) list.current.scrollTop = scroll.current;
+      if (matchMedia("(max-width:760px)").matches) window.scrollTo(0, pageTop.current);
+      if (last.current?.isConnected) last.current.focus({ preventScroll: true });
+      last.current = null;
+    });
+  }
   const jump = (next: string, el?: HTMLButtonElement) => {
+    if (!el && screen === "home") {
+      // A voice result or report row may be outside the current filter.
+      setSearch("");
+      setFilter("all");
+    }
+    if (screen === "home" && location.hash !== "#account" && matchMedia("(max-width:760px)").matches) {
+      window.history.pushState(null, "", "#account");
+    }
+    pageTop.current = el ? window.scrollY : 0;
     last.current = el ?? null;
     scroll.current = list.current?.scrollTop ?? 0;
     select(next);
@@ -193,27 +217,57 @@ export function App({ practice }: { practice: boolean }) {
     }
   };
   const returnList = () => {
-    if (screen === "detail") {
+    if (screen === "detail" || location.hash === "#account") {
       window.history.back();
       return;
     }
     setInside(false);
-    window.scrollTo(0, 0);
-    requestAnimationFrame(() => {
-      if (list.current) list.current.scrollTop = scroll.current;
-      last.current?.focus({ preventScroll: true });
-    });
+    restoreList();
   };
   const header = (
     <header className="mast">
       <div className="brand">
         <Logo />
-        <span>
-          Munshi<small>{offline ? t("Offline", "ऑफ़लाइन") : t("Demo", "डेमो")}</small>
-        </span>
+        <span>Munshi</span>
+        <small>{practice ? t("Demo", "डेमो") : t("Pilot", "पायलट")}</small>
       </div>
+      {snapshot && !stale && (
+        <nav className="sections" aria-label={t("Dukaan", "दुकान")}>
+          <a
+            href="#"
+            className={screen === "list" ? "to-books" : ""}
+            aria-current={screen === "home" ? "page" : undefined}
+            onClick={(event) => {
+              if (screen !== "home") return;
+              event.preventDefault();
+              if (inside && matchMedia("(max-width:760px)").matches) returnList();
+              else {
+                setSearch("");
+                setFilter("all");
+                window.scrollTo(0, 0);
+                if (list.current) list.current.scrollTop = 0;
+              }
+            }}
+          >
+            <I name="book" /> {t("Khata", "खाता")}
+          </a>
+          {offerEnabled && (
+            <a
+              href="#collections"
+              className="weekly-entry"
+              aria-current={screen !== "home" ? "page" : undefined}
+            >
+              <I name="calendar" /> {t("Vasooli", "वसूली")}
+            </a>
+          )}
+          <button onClick={() => open("report")}>
+            <I name="chart" />
+            {t("Report", "रिपोर्ट")}
+          </button>
+        </nav>
+      )}
       <div className="device">
-        <I name="safe" n={17} />
+        <I name="safe" n={16} />
         {offline ? t("Offline", "ऑफ़लाइन") : t("Isi device par", "इसी डिवाइस पर")}
       </div>
       <div className="toggle lang">
@@ -244,7 +298,7 @@ export function App({ practice }: { practice: boolean }) {
         <Notice error={errorMessage(new LedgerError("stale"), t)} stale t={t} />
       </main>
     );
-  if (!snapshot)
+  if (!snapshot || !index)
     return (
       <main>
         {header}
@@ -280,15 +334,13 @@ export function App({ practice }: { practice: boolean }) {
     );
   const snap = snapshot;
   const book = snap.book;
-  const auditData = audit(book);
+  const { totals: auditData } = index;
   const current = book.accounts.find((a) => a.id === id);
   const romanOrHindi = (s: string) => sampleHindi(book, s);
   const display = (a: (typeof book.accounts)[number]) =>
     hi && book.demo ? { ...a, name: romanOrHindi(a.name), label: romanOrHindi(a.label) } : a;
-  const query = keyName(search);
-  const visible = book.accounts
-    .map((a, i) => ({ a, b: auditData.accounts[i].balance }))
-    .filter(({ a }) => matches(book, a, query));
+  const { visible, counts } = findRows(index.rows, search, filter);
+  const narrowed = !!search.trim() || filter !== "all";
   const balance = auditData.accounts.find((a) => a.id === id)?.balance ?? 0;
   const rows = history(book, id).reverse();
   const save = async (change: Change, intent: string) => {
@@ -314,6 +366,7 @@ export function App({ practice }: { practice: boolean }) {
       ) {
         window.history.replaceState(null, "", location.pathname);
         setScreen("home");
+        setFilter("all");
         setSearch("");
         setInside(false);
         setLimit(12);
@@ -322,6 +375,12 @@ export function App({ practice }: { practice: boolean }) {
       }
       if (change.type === "post" || change.type === "correct") {
         const newBalance = audit(result.book).accounts.find((a) => a.id === change.id)!.balance;
+        if (
+          filter !== "all" &&
+          !findRows(directory(result.book).rows, search, filter).visible.some(({ a }) => a.id === change.id)
+        ) {
+          setFilter("all");
+        }
         setNotice(
           (change.type === "post"
             ? t("Entry save hui", "एंट्री सेव हुई")
@@ -361,53 +420,15 @@ export function App({ practice }: { practice: boolean }) {
     close: () => open(null),
     error: error ? errorMessage(error, t) : "",
   };
-  const showAccount = current && (inside || !search);
+  const showAccount = current && (inside || !narrowed);
   const follow = current?.follow;
   const renderLedger = () => {
     return (
       <div className="workspace">
         <aside className="card directory">
-          <div
-            className={"hero" + (Math.max(auditData.due, auditData.advance) >= 10000000 ? " wide-total" : "")}
-          >
-            <div className="shop" title={book.shop}>
-              <I name="shop" n={18} />
-              <span>{t(book.shop, romanOrHindi(book.shop))}</span>
-            </div>
-            {offerEnabled ? (
-              <a href="#collections" className="tag weekly-entry">
-                <I name="calendar" n={15} />
-                {t("Vasooli", "वसूली")}
-                <I name="arrow" n={13} />
-              </a>
-            ) : (
-              <div className="tag">{book.demo ? t("Demo", "डेमो") : t("Abhyaas", "अभ्यास")}</div>
-            )}
-            <div className="total">
-              {t("Kul baaki", "कुल बकाया")}
-              <strong>{money(auditData.due)}</strong>
-            </div>
-            <div className="advance">
-              {t("Advance", "अग्रिम जमा")}
-              <b>{money(auditData.advance)}</b>
-            </div>
-            <Storefront />
-          </div>
-          <div className="shortcuts">
-            <button className="quick-entry" onClick={() => open("quick")}>
-              <I name={practice ? "mic" : "note"} />
-              {practice ? t("Bolein ya likhein", "बोलें या लिखें") : t("Likh kar jodein", "लिखकर जोड़ें")}
-            </button>
-            <button onClick={() => open("report")}>
-              <I name="chart" n={18} />
-              {t("Report", "रिपोर्ट")}
-            </button>
-          </div>
           <div className="directory-top">
             <div className="between">
-              <h2>
-                {t("Graahak", "ग्राहक")} <small>{book.accounts.length}</small>
-              </h2>
+              <h2>{t("Graahak", "ग्राहक")}</h2>
               <button className="link" disabled={stale} onClick={() => open("add")}>
                 <I name="add" n={17} />
                 {t("Naya khata", "नया खाता")}
@@ -428,6 +449,16 @@ export function App({ practice }: { practice: boolean }) {
                 }}
               />
             </div>
+            <BalanceTabs
+              t={t}
+              counts={counts}
+              active={filter}
+              select={(group) => {
+                setFilter(group);
+                setInside(false);
+                if (list.current) list.current.scrollTop = 0;
+              }}
+            />
           </div>
           <div className="people" ref={list}>
             {visible.map(({ a, b }) => (
@@ -437,9 +468,18 @@ export function App({ practice }: { practice: boolean }) {
                 key={a.id}
                 onClick={(e) => jump(a.id, e.currentTarget)}
               >
-                <Avatar a={a} />
+                <Avatar a={display(a)} />
                 <Person a={display(a)} />
-                {a.follow && <I name="flag" n={15} />}
+                {a.follow && (
+                  <span
+                    className={"follow-dot " + a.follow.state}
+                    title={stateTitle(a.follow.state, t)}
+                    role="img"
+                    aria-label={stateTitle(a.follow.state, t)}
+                  >
+                    <I name="flag" n={14} />
+                  </span>
+                )}
                 <div className={"amount" + (b < 0 ? " green" : "")}>
                   <b>{money(b)}</b>
                   <small>{due(b, t)}</small>
@@ -451,10 +491,22 @@ export function App({ practice }: { practice: boolean }) {
               <div className="empty">
                 <I name="people" n={30} />
                 <p>
-                  {search
-                    ? t("Naam nahi mila", "नाम नहीं मिला")
-                    : t("Pehla khata banaayein", "पहला खाता बनाएँ")}
+                  {filter !== "all"
+                    ? t("Is chunaav mein koi khata nahi hai.", "इस चयन में कोई खाता नहीं है।")
+                    : search
+                      ? t("Naam nahi mila", "नाम नहीं मिला")
+                      : t("Pehla khata banaayein", "पहला खाता बनाएँ")}
                 </p>
+                {narrowed && (
+                  <button
+                    onClick={() => {
+                      setFilter("all");
+                      setSearch("");
+                    }}
+                  >
+                    {t("Sabhi dikhaayein", "सभी दिखाएँ")}
+                  </button>
+                )}
                 <button onClick={() => open("add")} disabled={stale}>
                   <I name="add" />
                   {t("Khata kholen", "खाता खोलें")}
@@ -464,12 +516,12 @@ export function App({ practice }: { practice: boolean }) {
           </div>
         </aside>
         {showAccount ? (
-          <section className="card detail">
+          <section className="card detail" key={id}>
             <div className="account">
               <button ref={back} className="icon back" aria-label={t("Vaapas", "वापस")} onClick={returnList}>
                 <I name="back" />
               </button>
-              <Avatar a={current} />
+              <Avatar a={display(current)} />
               <button
                 className="profile"
                 title={t("Naam aur pehchaan", "नाम और पहचान")}
@@ -530,7 +582,7 @@ export function App({ practice }: { practice: boolean }) {
             </button>
             <div className="movement-title between">
               <h2>{t("Len-den", "लेनदेन")}</h2>
-              <span>{t("Har entry ke baad", "हर एंट्री के बाद")}</span>
+              <span>{t("Entry ke baad baaki", "एंट्री के बाद शेष")}</span>
             </div>
             <div className="movements">
               {rows.slice(0, limit).map(({ event: e, earlier, delta, balance: b }) => {
@@ -617,12 +669,6 @@ export function App({ practice }: { practice: boolean }) {
       {header}
       {screen !== "home" && (
         <>
-          {screen === "list" && (
-            <a className="to-books" href="#">
-              <I name="back" n={18} />
-              {t("Sabhi khaate", "सभी खाते")}
-            </a>
-          )}
           <Collections
             key={book.shopId + ":" + today}
             p={p}
@@ -638,6 +684,17 @@ export function App({ practice }: { practice: boolean }) {
             }}
           />
         </>
+      )}
+      {screen === "home" && (
+        <Overview
+          shop={t(book.shop, romanOrHindi(book.shop))}
+          due={auditData.due}
+          advance={auditData.advance}
+          owedBy={auditData.accounts.filter((a) => a.balance > 0).length}
+          voice={practice}
+          t={t}
+          onEntry={() => open("quick")}
+        />
       )}
       {screen !== "list" && renderLedger()}
       <footer>
@@ -665,6 +722,10 @@ export function App({ practice }: { practice: boolean }) {
           today={today}
           account={(next) => {
             open(null);
+            if (screen === "list") {
+              window.history.pushState(null, "", "#collections/account");
+              setScreen("detail");
+            }
             jump(next);
           }}
         />
@@ -673,6 +734,7 @@ export function App({ practice }: { practice: boolean }) {
         <QuickEntry
           p={p}
           voice={practice}
+          today={today}
           show={(next) => {
             open(null);
             jump(next);

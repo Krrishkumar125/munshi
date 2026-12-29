@@ -5,7 +5,27 @@ import { tokenize } from "../core/numbers.js";
 import { keyName, sampleHindi, type Book } from "./book.js";
 import type { ClarifyReason, Direction } from "../core/types.js";
 
+// Match the entire question. A name, amount or extra clause cannot become a
+// shop-wide answer. This result has no customer or transaction fields.
+export type ShopMetric = "due" | "advance" | "paid" | "credit";
+const questions: [ShopMetric, RegExp][] = [
+  [
+    "due",
+    /^(?:kul|total|कुल|टोटल) (?:kitna |कितना )?(?:baaki|baki|बाकी|बकाया)(?: kitna| कितना)?(?: hai| है)?$/u,
+  ],
+  [
+    "advance",
+    /^(?:kul|total|कुल|टोटल) (?:kitna |कितना )?(?:advance|एडवांस|अग्रिम जमा)(?: kitna| कितना)?(?: hai| है)?$/u,
+  ],
+  [
+    "paid",
+    /^(?:aaj|aj|आज) (?:kitne paise|कितने पैसे|kitna|कितना) (?:mile|mila|मिले|मिला|jama hua|जमा हुआ)(?: hain| हैं| hai| है)?$/u,
+  ],
+  ["credit", /^(?:aaj|aj|आज) (?:kitna|कितना) (?:udhaar|udhar|उधार) (?:diya|दिया)(?: hai| है)?$/u],
+];
+
 export type Capture =
+  | { kind: "summary"; metric: ShopMetric }
   | { error: ClarifyReason | "separate" }
   | { kind: "balance"; ids: string[] }
   | {
@@ -18,6 +38,11 @@ export type Capture =
 // money, cloud configuration, new customer creation or automatic posting.
 export async function capture(book: Book, input: string): Promise<Capture> {
   if (!input.trim() || input.length > 240) return { error: "unparseable" };
+  const question = keyName(input)
+    .replace(/[?।.]+$/u, "")
+    .trim();
+  const metric = questions.find(([, pattern]) => pattern.test(question))?.[0];
+  if (metric) return { kind: "summary", metric };
   const variants = new Map<string, Set<string>>();
   for (const a of book.accounts) {
     const names = [a.name, sampleHindi(book, a.name)];

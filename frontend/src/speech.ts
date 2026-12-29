@@ -45,9 +45,11 @@ export function listen(lang: string, onText: (text: string, final: boolean) => v
     rec.onresult = e => {
       if (ended) return;
       const results = Array.from(e.results);
-      const text = results.map(r => r[0]?.transcript ?? "").join(" ").trim();
-      if (!text) return;
-      const final = results.every(r => r.isFinal);
+      // A later result list replaces the previous list. A removed or empty
+      // segment must not resurrect a once-final amount when recognition ends.
+      const parts = results.map(r => r[0]?.transcript.trim() ?? "");
+      const text = parts.join(" ").trim();
+      const final = !!text && parts.every(Boolean) && results.every(r => r.isFinal);
       received = final;
       onText(text, final);
     };

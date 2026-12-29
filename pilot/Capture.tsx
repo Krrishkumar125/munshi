@@ -1,10 +1,35 @@
 import { useEffect, useRef, useState } from "react";
 import { listen, speechSupported } from "../frontend/src/speech";
-import { capture, type Capture } from "../src/pilot/capture";
+import { capture, type Capture, type ShopMetric } from "../src/pilot/capture";
 import { audit, sampleHindi, type T } from "../src/pilot/book";
 import { I, Sheet, Person, direction, money, due, type Props } from "./ui";
+import { daybook } from "../src/pilot/report";
 import { Speak } from "./Receipt";
-type Draft = Exclude<Capture, { error: unknown }>;
+type Draft = Exclude<Capture, { error: unknown } | { kind: "summary" }>;
+
+function ShopAnswer({ p, metric, today }: { p: Props; metric: ShopMetric; today: string }) {
+  const {
+    t,
+    snap: { book },
+  } = p;
+  const title = {
+    due: ["Kul baaki", "कुल बकाया"],
+    advance: ["Kul advance", "कुल अग्रिम जमा"],
+    paid: ["Aaj paise mile", "आज पैसे मिले"],
+    credit: ["Aaj udhaar diya", "आज उधार दिया"],
+  } as const;
+  const value =
+    metric === "due" || metric === "advance" ? audit(book)[metric] : daybook(book, today, today)[metric];
+  const [roman, hindi] = title[metric];
+  return (
+    <section className="answer-card" aria-live="polite">
+      <span>{t(roman, hindi)}</span>
+      <strong>{money(value)}</strong>
+      <small>{t("Poori dukaan ka hisaab", "पूरी दुकान का हिसाब")}</small>
+      <Speak p={p} text={hindi + "। " + money(value)} />
+    </section>
+  );
+}
 
 function guidance(error: Extract<Capture, { error: unknown }>["error"], t: T) {
   switch (error) {
@@ -55,11 +80,13 @@ function guidance(error: Extract<Capture, { error: unknown }>["error"], t: T) {
 export function QuickEntry({
   p,
   voice,
+  today,
   review,
   show,
 }: {
   p: Props;
   voice: boolean;
+  today: string;
   review: (id: string, kind: Exclude<Draft["kind"], "balance">, value: string) => void;
   show: (id: string) => void;
 }) {
@@ -71,6 +98,7 @@ export function QuickEntry({
   const [interim, hear] = useState("");
   const [error, warn] = useState("");
   const [choices, choose] = useState<Draft>();
+  const [metric, showMetric] = useState<ShopMetric>();
   const [recording, record] = useState(false);
   const [waiting, wait] = useState(false);
   const request = useRef(0);
@@ -101,6 +129,7 @@ export function QuickEntry({
     setText(value);
     warn("");
     choose(undefined);
+    showMetric(undefined);
   }
   function mic() {
     const key = ++request.current;
@@ -115,6 +144,7 @@ export function QuickEntry({
     hear("");
     warn("");
     choose(undefined);
+    showMetric(undefined);
     let final = "";
     abort.current = listen(
       "hi-IN",
@@ -151,7 +181,9 @@ export function QuickEntry({
         warn(guidance(answer.error, t));
         return;
       }
-      if (answer.kind === "balance" || answer.ids.length > 1) choose(answer);
+      if (!(await p.verify()) || key !== request.current) return;
+      if (answer.kind === "summary") showMetric(answer.metric);
+      else if (answer.kind === "balance" || answer.ids.length > 1) choose(answer);
       else review(answer.ids[0], answer.kind, answer.value);
     } catch {
       if (key === request.current) warn(t("Khaata khol kar rakam daalein.", "खाता खोलकर रकम डालें।"));
@@ -206,13 +238,18 @@ export function QuickEntry({
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      {book.demo && !recording && !text && (
+      {!recording && !text && (
         <div className="try-lines">
           <small>{t("Misaal chunein", "उदाहरण चुनें")}</small>
           {[
-            example,
-            t("Ramesh ko 340 udhaar", "रमेश को ३४० उधार"),
-            t("Priya ka kitna baaki hai?", "प्रिया का कितना बाकी है?"),
+            ...(book.demo
+              ? [
+                  example,
+                  t("Ramesh ko 340 udhaar", "रमेश को ३४० उधार"),
+                  t("Priya ka kitna baaki hai?", "प्रिया का कितना बाकी है?"),
+                ]
+              : []),
+            t("Aaj kitne paise mile?", "आज कितने पैसे मिले?"),
           ].map((s) => (
             <button key={s} onClick={() => change(s)}>
               {s}
@@ -231,7 +268,9 @@ export function QuickEntry({
           {error}
         </p>
       )}
-      {choices && totals ? (
+      {metric ? (
+        <ShopAnswer p={p} metric={metric} today={today} />
+      ) : choices && totals ? (
         <div className="matches" aria-live="polite">
           <h3>{single ? t("Abhi ka hisaab", "अभी का हिसाब") : t("Kaun sa khaata?", "कौन सा खाता?")}</h3>
           {choices.kind !== "balance" && (
@@ -277,7 +316,7 @@ export function QuickEntry({
         </button>
       )}
       <p className="hint">
-        {choices?.kind === "balance"
+        {metric || choices?.kind === "balance"
           ? t("Sirf hisaab dekha hai. Koi entry nahi bani.", "सिर्फ़ हिसाब देखा है। कोई एंट्री नहीं बनी।")
           : t("Pakka karne se pehle kuch save nahi hoga.", "पक्का करने से पहले कुछ सेव नहीं होगा।")}
       </p>

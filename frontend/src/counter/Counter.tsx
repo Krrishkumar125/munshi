@@ -3,7 +3,7 @@ import { balanceOf, balances, formatINR, norm, type Ledger, type Proposal } from
 import { readSnapshot, writeSnapshot } from "../storage";
 import { useDisplayLanguage } from "../useDisplayLanguage";
 import { confirm, counterKey, newCustomer, period, practiceBook, trials } from "./model";
-import { Icon, Logo, Storefront } from "./Art";
+import { Icon, Logo } from "./Art";
 import { EntryPad } from "./EntryPad";
 import "./counter.css";
 
@@ -31,6 +31,7 @@ export function Counter() {
   const [today, setToday] = useState(() => new Date());
   const list = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
+  const scrollPage = useRef(0);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   const t: Translate = (roman, hindi) => (hi ? hindi : roman);
@@ -91,6 +92,7 @@ export function Counter() {
   };
   const open = (next: string, button?: HTMLButtonElement) => {
     scroll.current = list.current?.scrollTop ?? 0;
+    scrollPage.current = window.scrollY;
     trigger.current = button || null;
     setId(next);
     setInside(true);
@@ -107,6 +109,7 @@ export function Counter() {
     setRevision((v) => v + 1);
     requestAnimationFrame(() => {
       if (list.current) list.current.scrollTop = scroll.current;
+      if (matchMedia("(max-width: 760px)").matches) window.scrollTo(0, scrollPage.current);
       trigger.current?.focus({ preventScroll: true });
     });
   };
@@ -179,7 +182,7 @@ export function Counter() {
       )}
       <main className="k-work">
         <section className="k-directory">
-          <div className="k-hero">
+          <div className={total > 999999 ? "k-hero k-large" : "k-hero"}>
             <div className="k-shop">
               <Icon name="shop" size={17} /> {t(book.shopName, "शर्मा किराना")}
             </div>
@@ -189,13 +192,12 @@ export function Counter() {
               {people.filter((p) => p.balancePaise > 0).length}{" "}
               {t("graahakon se lena hai", "ग्राहकों से लेना है")}
             </div>
-            <Storefront />
           </div>
           <a className="k-shop-demo" href="./dukaan.html">
             <Icon name="shop" size={19} />
             <span>
               <b>{t("Dukaan demo", "दुकान डेमो")}</b>
-              <small>{t("Vasooli, sudhaar aur report", "वसूली, सुधार और रिपोर्ट")}</small>
+              <small>{t("Alag bahi · Vasooli aur report", "अलग बही · वसूली और रिपोर्ट")}</small>
             </span>
             <Icon name="arrow" size={16} />
           </a>

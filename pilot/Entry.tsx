@@ -20,7 +20,17 @@ import {
 } from "../src/pilot/book";
 import { I, Sheet, Person, date, due, money, direction, stateTitle, type Props } from "./ui";
 
-function Amount({ value, change, t }: { value: string; change: (n: string) => void; t: T }) {
+function Amount({
+  value,
+  change,
+  t,
+  outstanding = 0,
+}: {
+  value: string;
+  change: (n: string) => void;
+  t: T;
+  outstanding?: number;
+}) {
   const ref = useRef<HTMLInputElement>(null);
   const replacing = useRef(!!value);
   function key(k: string) {
@@ -31,6 +41,7 @@ function Amount({ value, change, t }: { value: string; change: (n: string) => vo
     else if (!old && k === ".") change("0.");
     else if (old.length < 14) change((old === "0" && k !== "." ? "" : old) + k);
   }
+  const full = (outstanding / 100).toFixed(2).replace(/\.00$/, "");
   return (
     <>
       <div className="digits">
@@ -48,6 +59,17 @@ function Amount({ value, change, t }: { value: string; change: (n: string) => vo
             change(normalizeDigits(e.target.value));
           }}
         />
+        {!value && outstanding > 0 && parseAmount(full) === outstanding && (
+          <button
+            className="settle"
+            onClick={() => {
+              replacing.current = true;
+              change(full);
+            }}
+          >
+            {t("Poora baaki", "पूरा बकाया")} {money(outstanding)}
+          </button>
+        )}
         {value && (
           <button
             className="icon"
@@ -61,7 +83,7 @@ function Amount({ value, change, t }: { value: string; change: (n: string) => vo
           </button>
         )}
       </div>
-      {value && !parseAmount(value) && (
+      {value && !parseAmount(value) && !/^\d{1,7}\.$/.test(value) && (
         <small className="bad">
           {t("Sahi rakam daalein, jaise 340 ya 20.50", "सही रकम डालें, जैसे 340 या 20.50")}
         </small>
@@ -156,7 +178,20 @@ export function Entry({
       {!review ? (
         <>
           <Modes kind={kind} set={setKind} t={t} />
-          <Amount value={value} change={setValue} t={t} />
+          <Amount
+            value={value}
+            change={setValue}
+            t={t}
+            outstanding={kind === "payment" && !old ? balance : 0}
+          />
+          {amount > 0 && (
+            <div className="live-balance" role="status">
+              <span>{t("Iske baad", "इसके बाद")}</span>
+              <b>
+                {due(after, t)} · {money(after)}
+              </b>
+            </div>
+          )}
           <button
             className="primary"
             disabled={!amount || unchanged || stale}

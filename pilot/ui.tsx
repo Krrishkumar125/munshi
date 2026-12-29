@@ -1,11 +1,13 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Icon as Base, Logo, Storefront } from "../frontend/src/counter/Art";
+import { Icon as Base, Logo } from "../frontend/src/counter/Art";
 import { formatINR } from "../src/core/money";
 import { type T, type Kind, type FollowUp, type Account, LedgerError } from "../src/pilot/book";
 import type { Change, Snapshot } from "../src/pilot/storage";
 
-export { Logo, Storefront };
+export { Logo };
 const extra = {
+  book: "M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14",
+  wave: "M2 11v2m4-6v10m4-14v18m4-14v10m4-8v6m4-4v2",
   print: "M6 9V3h12v6M6 18H3V9h18v9h-3m-12-4h12v7H6zM17 11h.2",
   audio: "M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
   chart: "M3 4v17h18M7 16v-4m5 4V6m5 10V9",
