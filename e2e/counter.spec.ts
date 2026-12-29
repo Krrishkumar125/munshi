@@ -230,8 +230,10 @@ test("unsupported microphone, scrolling and focus survive a round trip", async (
   });
   await page.setViewportSize({ width: 365, height: 640 });
   await page.goto("/#counter");
-  // The phone directory now scrolls with the page, without a second scrollbar.
-  const position = await page.evaluate(() => {
+  // Wait for the lazily loaded book and its fonts before measuring page scroll.
+  await expect(page.locator(".k-row").last()).toContainText("Vikram");
+  const position = await page.evaluate(async () => {
+    await document.fonts.ready;
     window.scrollTo(0, document.documentElement.scrollHeight);
     return window.scrollY;
   });
